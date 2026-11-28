@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@lucasmarkes/hairline": "^0.5.0",
-    "@xyflow/react": "^12.11.2",
+    "@xyflow/react": "^13.0.3",
     "lucide-react": "^1.83.0",
     "motion": "^14.14.0",
     "react": "^19.2.6",
