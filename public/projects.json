@@ -59,7 +59,7 @@
     "slug": "udhyam",
     "status": "Live",
     "status_key": "live",
-    "description": "Jewellery retail management SaaS. Real-time dashboard for inventory, gold rate tracking, sales, customer ledger, billing, and financial settlement. Formerly Kanak. Better-Auth + CF Workers + Supabase.",
+    "description": "Jewellery retail management SaaS. Real-time dashboard for inventory, gold rate tracking, sales, customer ledger, billing, and financial settlement. Better-Auth + CF Workers + Supabase.",
     "tags": [
       "Cloudflare Pages",
       "Supabase",

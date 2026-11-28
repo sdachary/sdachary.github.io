@@ -27,6 +27,12 @@ interface Props {
   selected: string | null;
   hovered: string | null;
   theme: 'dark' | 'light';
+  /** clear colour is transparent so the board can sit directly on a page */
+  transparent?: boolean;
+  /** slow idle drift, paused the moment the visitor takes the controls */
+  ambient?: boolean;
+  /** tighter framing for a hero-sized stage with no side rail */
+  compact?: boolean;
   onSelect?: (svcId: string | null) => void;
   onHover?: (svcId: string | null, x?: number, y?: number) => void;
   onReady?: (api: ModelApi) => void;
@@ -180,7 +186,7 @@ function between(a: THREE.Vector3, b: THREE.Vector3, radius: number, material: T
   return mesh;
 }
 
-export default function Model3D({ data, health, selected, hovered, theme, onSelect, onHover, onReady }: Props) {
+export default function Model3D({ data, health, selected, hovered, theme, transparent = false, ambient = false, compact = false, onSelect, onHover, onReady }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<{ paint(s: string | null, h: string | null): void; focus(s: string | null): void }>({
     paint: () => {},
@@ -201,16 +207,23 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
     const track = <T extends { dispose(): void }>(x: T) => { junk.push(x); return x; };
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(pal.page);
-    scene.fog = new THREE.Fog(pal.page, 700, 1600);
+    // embedded, the page is the backdrop; standalone, the plate owns it
+    if (!transparent) {
+      scene.background = new THREE.Color(pal.page);
+      scene.fog = new THREE.Fog(pal.page, 700, 1600);
+    }
 
     const camera = new THREE.PerspectiveCamera(38, 1, 1, 3000);
-    camera.position.set(175, 215, 470);
+    if (compact) camera.position.set(52, 166, 156);
+    else camera.position.set(175, 215, 470);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = theme === 'light' ? 1.02 : 1.12;
+    // the light plate is deliberately punchy: saturated zone blocks read as
+    // painted voxels instead of the washed-out grey the old exposure produced
+    renderer.toneMappingExposure = theme === 'light' ? 1.28 : 1.16;
+    if (transparent) renderer.setClearColor(0x000000, 0);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;   // PCFSoft was removed in r186
     host.appendChild(renderer.domElement);
@@ -234,7 +247,7 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
     controls.minDistance = 80;
     controls.maxDistance = 900;
     controls.maxPolarAngle = Math.PI * 0.88;
-    controls.target.set(-4, 62, 6);
+    controls.target.set(-4, compact ? 88 : 62, 6);
 
     scene.add(new THREE.AmbientLight(0xffffff, theme === 'light' ? 0.62 : 0.44));
     const key = new THREE.DirectionalLight(0xffffff, theme === 'light' ? 1.5 : 1.6);
@@ -250,14 +263,24 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 1.2;
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xffffff, theme === 'light' ? 0.45 : 0.75);
+    const rim = new THREE.DirectionalLight(theme === 'light' ? 0xc4b5ff : 0x9aaeff, theme === 'light' ? 0.7 : 1.05);
     rim.position.set(-280, 130, -190);
     scene.add(rim);
 
+    // two coloured bounced lights give the blocks a voxel-palette read in light
+    // mode and a cobalt/violet edge in dark mode — no post-processing dep.
+    const bounceA = new THREE.PointLight(theme === 'light' ? 0xff9d5c : 0x4d6bff, theme === 'light' ? 320 : 260, 900, 2);
+    bounceA.position.set(-230, 190, 260);
+    scene.add(bounceA);
+    const bounceB = new THREE.PointLight(theme === 'light' ? 0x3ec6d8 : 0xa855f7, theme === 'light' ? 280 : 220, 900, 2);
+    bounceB.position.set(240, 150, -120);
+    scene.add(bounceB);
+
     const mat = (p: THREE.MeshStandardMaterialParameters) => track(new THREE.MeshStandardMaterial({
-      // how much of the room the surface picks up — the dark board wants the
-      // fill without losing its mood, the light one wants the bounce
-      envMapIntensity: theme === 'light' ? 0.5 : 0.55,
+      // faceted shading in light mode: tubes and jacks read like painted
+      // voxels, the flat-shaded blocks of a low-res 3D pixel model
+      flatShading: theme === 'light',
+      envMapIntensity: theme === 'light' ? 0.42 : 0.6,
       ...p,
     }));
     const geo = <T extends THREE.BufferGeometry>(x: T) => track(x);
@@ -287,16 +310,16 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
         | ch(a & 255, n & 255);
     };
     const zonePanel = (hex: string) => mat({
-      color: mixHex(pal.panel, hex, theme === 'light' ? 0.55 : 0.16),
-      roughness: 0.72,
+      color: mixHex(pal.panel, hex, theme === 'light' ? 0.82 : 0.32),
+      roughness: 0.68,
     });
     const zoneTrim = (hex: string) => mat({
-      color: mixHex(pal.trim, hex, theme === 'light' ? 0.5 : 0.35),
-      roughness: 0.6,
+      color: mixHex(pal.trim, hex, theme === 'light' ? 0.72 : 0.48),
+      roughness: 0.55,
     });
     const zoneFloor = (hex: string) => mat({
-      color: mixHex(pal.desk, hex, theme === 'light' ? 0.45 : 0.3),
-      roughness: 0.85,
+      color: mixHex(pal.desk, hex, theme === 'light' ? 0.66 : 0.42),
+      roughness: 0.82,
     });
     const plugMat = mat({ color: pal.plug, roughness: 0.4, metalness: 0.4 });
     const holeMat = mat({ color: pal.hole, roughness: 0.9 });
@@ -386,7 +409,7 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
       lamps.set(id, lamp);
 
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: pal.lamp, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-      glow.scale.setScalar(26);
+      glow.scale.setScalar(34);
       glow.position.copy(lampMesh.position);
       scene.add(glow);
       glows.set(id, glow);
@@ -458,8 +481,8 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
         const lamp = lamps.get(id)!;
         lamp.color.set(on ? pal.lamp : pal.off);
         lamp.emissive.set(on ? pal.lamp : 0x000000);
-        lamp.emissiveIntensity = on ? 1.7 : 0;
-        (glows.get(id)!.material as THREE.SpriteMaterial).opacity = on ? 0.55 : 0;
+        lamp.emissiveIntensity = on ? (theme === 'light' ? 1.25 : 2.4) : 0;
+        (glows.get(id)!.material as THREE.SpriteMaterial).opacity = on ? (theme === 'light' ? 0.36 : 0.72) : 0;
 
         rings.get(id)!.color.set(id === sel ? pal.lamp : id === hov ? pal.focus : pal.ring);
         for (const mesh of cords[id] || []) {
@@ -467,7 +490,7 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
           const lit = id === sel;
           m.color.set(lit ? pal.cordLit : pal.cord);
           m.emissive.set(lit ? pal.cordLit : 0x000000);
-          m.emissiveIntensity = lit ? 0.85 : 0;
+          m.emissiveIntensity = lit ? (theme === 'light' ? 0.7 : 1.35) : 0;
         }
       }
     };
@@ -477,6 +500,7 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
     const pointer = new THREE.Vector2();
     let down: { x: number; y: number } | null = null;
     let dragged = false;
+    let userTouched = false;
 
     const pickAt = (e: PointerEvent) => {
       const r = renderer.domElement.getBoundingClientRect();
@@ -493,7 +517,7 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
       renderer.domElement.style.cursor = id ? 'pointer' : '';
       onHover(id, e.clientX, e.clientY);
     };
-    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; dragged = false; };
+    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; dragged = false; userTouched = true; };
     const onUp = (e: PointerEvent) => {
       const wasDrag = dragged;
       down = null;
@@ -507,7 +531,7 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
     renderer.domElement.addEventListener('pointerleave', onLeave);
 
     // --- loop, resize, focus ------------------------------------------------------
-    const target = new THREE.Vector3(-4, 62, 6);
+    const target = new THREE.Vector3(-4, compact ? 88 : 62, 6);
     const camTo = new THREE.Vector3();
     const want = { on: false };
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -516,8 +540,22 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
     let dirty = true;
     controls.addEventListener('change', () => { dirty = true; });
     let raf = 0;
+    const homeCam = camera.position.clone();
+    const up = new THREE.Vector3(0, 1, 0);
+    const drift = new THREE.Vector3();
     const tick = () => {
       raf = requestAnimationFrame(tick);
+      // the embedded board breathes on its own until someone grabs it; the
+      // standalone switchboard stays perfectly still on its own axis
+      if (ambient && !userTouched && !reduced.matches && !want.on) {
+        const t = performance.now();
+        const a = Math.sin(t / 4200) * 0.045;
+        drift.copy(homeCam).sub(controls.target).applyAxisAngle(up, a);
+        drift.y += Math.cos(t / 6100) * 12;
+        camera.position.copy(controls.target).add(drift);
+        camera.lookAt(controls.target);
+        dirty = true;
+      }
       if (want.on) {
         if (reduced.matches || (controls.target.distanceTo(target) < 0.6 && camera.position.distanceTo(camTo) < 1)) {
           controls.target.copy(target);
@@ -579,7 +617,7 @@ export default function Model3D({ data, health, selected, hovered, theme, onSele
       renderer.domElement.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, theme]);
+  }, [data, theme, transparent, ambient, compact]);
 
   // --- live state touches materials only -----------------------------------------
   useEffect(() => { apiRef.current.paint(selected, hovered); }, [selected, hovered, health]);

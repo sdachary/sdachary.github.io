@@ -9,7 +9,7 @@ export default function Experience() {
       <div className="sec-head">
         <span className="sec-num">01</span>
         <h2 className="sec-title">Experience</h2>
-        <span className="sec-note">Nine years, three industries</span>
+        <span className="sec-note">Four roles, one decade</span>
       </div>
 
       <div className="exp-list">

@@ -1,5 +1,7 @@
 import { motion, useReducedMotion, useMotionValue, useSpring, useTransform } from 'motion/react'
 import type { MouseEvent } from 'react'
+import HeroModel from './HeroModel'
+import { ArrowRight, ExternalLink } from 'lucide-react'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
@@ -62,10 +64,10 @@ export default function Hero() {
           <motion.div {...enter(0.24)} className="hero-actions">
             <a href="#projects" className="hero-cta">
               View the work
-              <span className="hero-cta-icon" aria-hidden="true">→</span>
+              <ArrowRight className="hero-cta-icon" aria-hidden="true" size={16} strokeWidth={1.5} />
             </a>
             <a href="/resume.pdf" target="_blank" rel="noreferrer" className="hero-link">
-              Résumé <span aria-hidden="true">↗</span>
+              Résumé <ExternalLink className="hero-cta-icon" aria-hidden="true" size={16} strokeWidth={1.5} />
             </a>
           </motion.div>
         </div>
@@ -77,35 +79,12 @@ export default function Hero() {
           onMouseMove={onMove}
           onMouseLeave={onLeave}
         >
-          <motion.div
-            className="hero-map-float"
-            animate={reduce ? { y: 0 } : { y: [0, -9, 0] }}
-            transition={reduce ? undefined : { duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-          >
-            <div className="hero-map-bar">
-              <span className="hero-map-live" aria-hidden="true" />
-              <span className="hero-map-label">Mānacitra · live infrastructure map</span>
-              <a
-                href={import.meta.env.BASE_URL + 'manacitra.html'}
-                className="hero-map-open"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Full screen ↗
-              </a>
-            </div>
-            <div className="hero-map-frame">
-              <iframe
-                src={import.meta.env.BASE_URL + 'manacitra.html?view=model&quiet=1'}
-                title="Mānacitra — live map of the projects and services I run"
-                loading="lazy"
-                className="hero-map-iframe"
-              />
-            </div>
+          <div className="hero-map-float">
+            <HeroModel />
             <figcaption className="hero-map-caption">
-              Every node is a service I built and operate. Click one to open it.
+              Mānacitra · every node is a service I built and operate. Drag to turn it.
             </figcaption>
-          </motion.div>
+          </div>
         </motion.figure>
       </div>
     </section>

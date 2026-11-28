@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { CONFIG } from '../config'
+import { ArrowRight, ExternalLink } from 'lucide-react'
 
 const links = [
   { href: 'mailto:deepakachary246@gmail.com', label: 'deepakachary246@gmail.com', wide: true },
@@ -70,7 +71,11 @@ export default function Contact() {
                   transition={{ duration: 0.4, delay: 0.2 + i * 0.08, ease }}
                   className={`contact-link${l.wide ? ' contact-link-email' : ''}`}
                 >
-                  <span aria-hidden="true">→</span>
+                  {l.href.startsWith('http') ? (
+                    <ExternalLink aria-hidden="true" size={14} strokeWidth={1.5} />
+                  ) : (
+                    <ArrowRight aria-hidden="true" size={14} strokeWidth={1.5} />
+                  )}
                   <span className="contact-link-label">{l.label}</span>
                 </motion.a>
               ))}

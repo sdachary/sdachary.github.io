@@ -6,7 +6,7 @@ const tracks: WorkTrack[] = [
     role: 'Hire Me',
     subtitle: 'Senior Data Analyst',
     target: 'Employers',
-    desc: '6+ years of analytics experience. Python, SQL, GCP, Power BI. Built pipelines processing 100K+ records daily. I lead teams, drive data culture, and ship decisions — not just dashboards.',
+    desc: '6+ years in banking analytics. Python, SQL, BigQuery, Power BI, Looker. Cut a 300-400 view Tableau migration with auto-generated models, ship ~4,000 governed PDF reports monthly, and run local LLMs over MCP for PII-safe reporting.',
     cta: 'View Resume →',
     href: '#contact',
     accent: 'var(--accent)',

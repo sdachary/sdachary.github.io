@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion, type Variants } from 'motion/react'
 import type { Project } from '../data/types'
+import { ArrowRight, ExternalLink } from 'lucide-react'
 
 const ease = [0.32, 0.72, 0, 1] as const
 
@@ -90,7 +91,7 @@ export default function Projects() {
                     aria-label={`${p.name} — opens in a new tab`}
                   >
                     {p.name}
-                    <span className="project-name-arrow" aria-hidden="true">↗</span>
+                    <ExternalLink className="project-name-arrow" aria-hidden="true" size={14} strokeWidth={1.5} />
                   </a>
                 </h3>
               ) : (
