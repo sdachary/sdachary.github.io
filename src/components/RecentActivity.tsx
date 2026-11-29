@@ -18,7 +18,6 @@ const kindLabel: Record<string, string> = {
 function Head({ note }: { note: string }) {
   return (
     <div className="sec-head">
-      <span className="sec-num">06</span>
       <h2 className="sec-title">Recent Activity</h2>
       <span className="sec-note">{note}</span>
     </div>
@@ -63,7 +62,7 @@ export default function RecentActivity() {
   if (activity.length === 0) return (
     <section id="activity" className="section section-alt section-divider">
       <Head note="Quiet" />
-      <p className="activity-empty">Nothing logged yet — the daily sync will pick this up.</p>
+      <p className="activity-empty">Nothing logged yet. The daily sync will pick this up.</p>
     </section>
   )
 

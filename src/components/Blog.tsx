@@ -30,7 +30,6 @@ export default function Blog() {
   return (
     <section id="blog" className="section section-alt section-divider">
       <div className="sec-head">
-        <span className="sec-num">05</span>
         <h2 className="sec-title">Notes</h2>
         <span className="sec-note">{posts.length} posts</span>
       </div>

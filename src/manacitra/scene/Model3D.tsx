@@ -214,7 +214,11 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     }
 
     const camera = new THREE.PerspectiveCamera(38, 1, 1, 3000);
-    if (compact) camera.position.set(52, 166, 156);
+    // The hero canvas is 16/11. At that aspect the board's full extent
+    // (440 x 140 x 114 world units) needs this camera to sit ~540 units out
+    // and 32 degrees up, or the switchboard falls out of frame and only a
+    // corner of it survives. Computed against the projected bounding box.
+    if (compact) camera.position.set(182, 326, 412);
     else camera.position.set(175, 215, 470);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent });
@@ -247,7 +251,7 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     controls.minDistance = 80;
     controls.maxDistance = 900;
     controls.maxPolarAngle = Math.PI * 0.88;
-    controls.target.set(-4, compact ? 88 : 62, 6);
+    controls.target.set(-4, compact ? 40 : 62, compact ? -6 : 6);
 
     scene.add(new THREE.AmbientLight(0xffffff, theme === 'light' ? 0.62 : 0.44));
     const key = new THREE.DirectionalLight(0xffffff, theme === 'light' ? 1.5 : 1.6);
@@ -531,7 +535,7 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     renderer.domElement.addEventListener('pointerleave', onLeave);
 
     // --- loop, resize, focus ------------------------------------------------------
-    const target = new THREE.Vector3(-4, compact ? 88 : 62, 6);
+    const target = new THREE.Vector3(-4, compact ? 40 : 62, compact ? -6 : 6);
     const camTo = new THREE.Vector3();
     const want = { on: false };
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');

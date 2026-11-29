@@ -12,7 +12,7 @@ export default function ManacitraSection() {
         transition={{ duration: 0.7, ease }}
         className="manacitra-band-inner"
       >
-        <p className="manacitra-band-label"><span className="sec-num">04</span> Mānacitra</p>
+        <p className="manacitra-band-label"> Mānacitra</p>
         <p className="manacitra-band-text">
           The live map above is the real thing: every node is a service I run,
           wired together. Open it full screen to pan, zoom and click through.

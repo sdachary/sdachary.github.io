@@ -7,7 +7,6 @@ export default function Experience() {
   return (
     <section id="experience" className="section section-divider">
       <div className="sec-head">
-        <span className="sec-num">01</span>
         <h2 className="sec-title">Experience</h2>
         <span className="sec-note">Four roles, one decade</span>
       </div>

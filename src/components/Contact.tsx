@@ -131,7 +131,7 @@ export default function Contact() {
 
         <footer className="contact-footer">
           <div className="contact-footer-text">© {year} S Deepak Achary</div>
-          <div className="contact-footer-text">Hyderabad, India — Built with intent.</div>
+          <div className="contact-footer-text">Hyderabad, India. Built with intent.</div>
         </footer>
       </div>
     </section>

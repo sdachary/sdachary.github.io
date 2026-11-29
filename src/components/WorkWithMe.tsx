@@ -56,7 +56,6 @@ export default function WorkWithMe() {
   return (
     <section id="work" className="section section-alt section-divider-both">
       <div className="sec-head">
-        <span className="sec-num">07</span>
         <h2 className="sec-title">Work with me</h2>
         <span className="sec-note">Two ways in</span>
       </div>

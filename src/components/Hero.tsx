@@ -1,12 +1,24 @@
+import { useEffect, useState } from 'react'
 import { motion, useReducedMotion, useMotionValue, useSpring, useTransform } from 'motion/react'
 import type { MouseEvent } from 'react'
 import HeroModel from './HeroModel'
 import { ArrowRight, ExternalLink } from 'lucide-react'
+import type { ManacitraData } from '../manacitra/types'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
 export default function Hero() {
   const reduce = useReducedMotion()
+  const [data, setData] = useState<ManacitraData | null>(null)
+
+  useEffect(() => {
+    let live = true
+    fetch(import.meta.env.BASE_URL + 'manacitra/data.json')
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error('map data unavailable'))))
+      .then((d: ManacitraData) => { if (live) setData(d) })
+      .catch(() => { if (live) setData(null) })
+    return () => { live = false }
+  }, [])
 
   const enter = (delay: number) =>
     reduce
@@ -40,9 +52,7 @@ export default function Hero() {
 
   return (
     <section id="hero" className="hero">
-      <div className="hero-bg" aria-hidden="true">
-        <div className="hero-glow" aria-hidden="true" />
-      </div>
+      <div className="hero-bg" aria-hidden="true" />
 
       <div className="hero-grid">
         <div className="hero-copy">
@@ -80,9 +90,23 @@ export default function Hero() {
           onMouseLeave={onLeave}
         >
           <div className="hero-map-float">
-            <HeroModel />
+            <HeroModel data={data} />
             <figcaption className="hero-map-caption">
-              Mānacitra · every node is a service I built and operate. Drag to turn it.
+              <span className="hero-map-caption-live">
+                <i aria-hidden="true" />
+                {data ? `live · ${data.stats.online}/${data.stats.total}` : 'live estate'}
+              </span>
+              <span className="hero-map-caption-text">
+                Mānacitra, every node is a service I built and operate. Drag to turn it.
+              </span>
+              <a
+                className="hero-map-open"
+                href={import.meta.env.BASE_URL + 'manacitra.html'}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Explore the full map <span aria-hidden="true">↗</span>
+              </a>
             </figcaption>
           </div>
         </motion.figure>

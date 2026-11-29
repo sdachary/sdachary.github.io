@@ -15,7 +15,6 @@ export default function Skills() {
   return (
     <section id="skills" className="section">
       <div className="sec-head">
-        <span className="sec-num">02</span>
         <h2 className="sec-title">Stack</h2>
         <span className="sec-note">{skills.length} tools in daily use</span>
       </div>
@@ -31,14 +30,11 @@ export default function Skills() {
             className="skill-group"
           >
             <h3 className="skill-group-name">{g.name}</h3>
-            <p className="skill-group-list">
-              {g.items.map((name, j) => (
-                <span key={name}>
-                  {j > 0 && <span className="skill-group-sep" aria-hidden="true">·</span>}
-                  {name}
-                </span>
+            <ul className="skill-group-list">
+              {g.items.map((name) => (
+                <li key={name} className="skill-chip">{name}</li>
               ))}
-            </p>
+            </ul>
           </motion.div>
         ))}
       </div>
