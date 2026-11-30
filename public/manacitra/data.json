@@ -481,134 +481,134 @@
       "label": "API"
     }
   ],
-  "generated_at": "2026-11-23T00:32:05.082Z",
+  "generated_at": "2026-11-30T00:00:39.911Z",
   "stats": {
     "total_services": 30,
-    "online": 25,
+    "online": 14,
     "zones": 5,
     "connections": 20,
     "total": 30
   },
   "health": {
     "postgrest": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "better-auth": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "mail-relay": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "sampada-api": {
       "online": false,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "bepara-api": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "sadhan-server": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "gatus": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "pg16": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "redis": {
       "online": false,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "mcp-hub": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "ttyd": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "step-ca": {
       "online": false,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "coturn": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "pihole": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "unbound": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "tailscale": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "fail2ban": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "workstation": {
       "online": false,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "pixel-10a": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "github": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "notion": {
       "online": false,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "chitragupta": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "bepara": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "udhyam": {
-      "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "online": false,
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "sampada-web": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "sadhan": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "vishwakarma": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "darpan": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "prayog": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     },
     "portfolio": {
       "online": true,
-      "checked_at": "2026-11-23T00:32:05.082Z"
+      "checked_at": "2026-11-30T00:00:39.911Z"
     }
   }
 }
