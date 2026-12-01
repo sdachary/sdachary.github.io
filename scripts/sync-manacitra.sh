@@ -56,8 +56,6 @@ async function run() {
     { id: 'github',      url: 'https://github.com' },
     { id: 'notion',      url: 'https://notion.so' },
     { id: 'chitragupta', url: 'https://chitragupta.vayalabs.in' },
-    { id: 'bepara',      url: 'https://bepara.vayalabs.in' },
-    { id: 'udhyam',      url: 'https://udhyam.vayalabs.in' },
     { id: 'sampada-web', url: 'https://sampada.vayalabs.in' },
     { id: 'sadhan',      url: 'https://sadhan.vayalabs.in' },
     { id: 'vishwakarma', url: 'https://vishwakarma.vayalabs.in' },
