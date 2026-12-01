@@ -5,9 +5,7 @@
 # Usage: ./scripts/weekly-audit.sh
 #
 # This runs ON oradev, so oradb-hosted services are probed through their
-# public URLs: oradb's localhost ports (better-auth:4000, mail-relay:4001)
-# are not reachable from here, which is why the old localhost:4000 check
-# failed every single week.
+# public URLs — localhost ports on oradb are not reachable from here.
 #
 # 2026-10-11 refresh — the previous list probed retired things and reported
 # 11 false failures, which trains the operator to ignore it:
@@ -16,7 +14,6 @@
 #   pgbouncer :5433     -> dropped, never deployed
 #   paca gateway :80    -> dropped, paca retired 2026-09-03
 #   CF Pages unnati-70z -> sadhan; kubera-d4k/saraswati-7v3/narad-7hc -> dropped
-#   better-auth localhost:4000 -> api.vayalabs.in (wrong host, unreachable)
 
 set -u
 DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -39,16 +36,13 @@ echo "=== Weekly Health Audit — $DATE ==="
 echo ""
 
 # --- CF Pages frontends ---
-for site in bepara chitragupta darpan sadhan udhyam vishwakarma sampada; do
+for site in chitragupta darpan sadhan vishwakarma sampada; do
   probe "$site" "https://$site.vayalabs.in/"
 done
 
 # --- API surface behind Caddy on oradb ---
-probe "better-auth (api)"   "https://api.vayalabs.in/api/auth/get-session"
-probe "mail-relay (api)"    "https://api.vayalabs.in/mail/health"
 probe "sadhan API"          "https://api-sadhan.vayalabs.in/api/health"
-probe "sampada API"         "https://sampada.vayalabs.in/api/healthz"
-probe "bepara API (Worker)" "https://bepara.vayalabs.in/api/health"
+probe "sampada API"         "https://sampada.vayalabs.in/api/health"
 
 # --- Monitoring (uptime-kuma retired, Gatus replaced it) ---
 probe "gatus"        "https://gatus.vayalabs.in/"

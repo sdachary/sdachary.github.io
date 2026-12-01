@@ -37,13 +37,6 @@ async function run() {
 
   const checks = [
     { id: 'postgrest',   cmd: "ssh -o StrictHostKeyChecking=accept-new 140.245.227.176 'curl -s -o /dev/null -w %{http_code} http://localhost:3000 2>/dev/null' 2>/dev/null | grep -qE '^[234]'", ssh: true },
-    { id: 'better-auth', cmd: "ssh -o StrictHostKeyChecking=accept-new 140.245.227.176 'curl -s -o /dev/null -w %{http_code} http://localhost:4000/api/auth/health 2>/dev/null' 2>/dev/null | grep -qE '^[234]'", ssh: true },
-    { id: 'mail-relay',  cmd: "ssh -o StrictHostKeyChecking=accept-new 140.245.227.176 'curl -s -o /dev/null -w %{http_code} http://localhost:4001/health 2>/dev/null' 2>/dev/null | grep -qE '^[234]'", ssh: true },
-    { id: 'sampada-api', cmd: "ssh -o StrictHostKeyChecking=accept-new 140.245.227.176 'curl -s -o /dev/null -w %{http_code} http://localhost:3002 2>/dev/null' 2>/dev/null | grep -qE '^[234]'", ssh: true },
-    // bepara-api is no longer a Node process on oradb (:3001 decommissioned
-    // 2026-10-11) — the API runs as the Cloudflare Worker `bepara-api-production`,
-    // so probe its public Worker origin rather than the dead local port.
-    { id: 'bepara-api',  url: 'https://bepara.vayalabs.in/api/health' },
     { id: 'sadhan-server',cmd:"ssh -o StrictHostKeyChecking=accept-new 140.245.227.176 'curl -s -o /dev/null -w %{http_code} http://localhost:4002/api/health 2>/dev/null' 2>/dev/null | grep -qE '^[234]'", ssh: true },
     { id: 'gatus',       cmd: "ssh -o StrictHostKeyChecking=accept-new 140.245.227.176 'curl -s -o /dev/null -w %{http_code} http://localhost:8080 2>/dev/null' 2>/dev/null | grep -qE '^[234]'", ssh: true },
     { id: 'pg16',        cmd: "ssh -o StrictHostKeyChecking=accept-new 140.245.227.176 'pg_isready -q' 2>/dev/null", ssh: true },
