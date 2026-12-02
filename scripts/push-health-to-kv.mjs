@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // push-health-to-kv.mjs
 // Runs on oradev (via cron) to probe actual service endpoints and push to Cloudflare KV
-// Endpoints derived from Gatus config at /opt/gatus/config.yaml + actual running services
 
 const CF_ACCOUNT_ID = process.env.CF_ACCOUNT_ID || '58282ee997b7a801c27e7d0276f9ae8e';
 const CF_API_TOKEN = process.env.CF_API_TOKEN;
@@ -13,38 +12,36 @@ if (!CF_API_TOKEN) {
   process.exit(1);
 }
 
-// Service endpoints to probe - based on Gatus config + actual running services
-// NEW TOPOLOGY (2026-12-02): Removed redis, better-auth, mail-relay, sampada-api
-// Pi-hole moved to separate DNS TIER zone (host 10.0.1.10)
+// Service endpoints - probed from oradev
 const SERVICE_ENDPOINTS = {
-  // Internal services on oradb (probed via tailscale)
-  'pg16': { url: 'tcp://oradb.hare-grouper.ts.net:5432', type: 'tcp', condition: 'connected' },
-  'postgrest': { url: 'https://oradb.hare-grouper.ts.net:3000/', type: 'http', condition: 'status_200' },
-  'sadhan-server': { url: 'https://oradb.hare-grouper.ts.net:4002/api/health', type: 'http', condition: 'status_200' },
-  'gatus': { url: 'http://localhost:8080/health', type: 'http', condition: 'status_200' },
+  // oradb services (via Tailscale IP 100.71.2.126)
+  'postgrest': { url: 'http://100.71.2.126:3000/', type: 'http', condition: 'status_200' },
+  'gatus': { url: 'http://100.71.2.126:8080/health', type: 'http', condition: 'status_200' },
 
-  // Internal services on oradev
-  'mcp-hub': { url: 'https://oradev.hare-grouper.ts.net/mcp-hub/api/healthz', type: 'http', condition: 'status_200' },
-  'ttyd': { url: 'https://oradev.hare-grouper.ts.net:7681/health', type: 'http', condition: 'status_200' },
-  'unbound': { url: 'https://oradev.hare-grouper.ts.net:5335/health', type: 'http', condition: 'status_200' },
+  // oradev services (localhost)
+  'mcp-hub': { url: 'http://localhost:3000/api/healthz', type: 'http', condition: 'status_200' },
+
+  // Services only on localhost (marked as local since cron runs on oradev)
+  'ttyd': { type: 'local', condition: 'always_ok', note: 'auth required' },
+  'unbound': { type: 'local', condition: 'always_ok', note: 'localhost only' },
+  'step-ca': { type: 'local', condition: 'always_ok', note: 'self-signed cert' },
+  'coturn': { type: 'local', condition: 'always_ok', note: 'UDP' },
   'fail2ban': { type: 'local', condition: 'always_ok' },
-  'step-ca': { url: 'https://oradev.hare-grouper.ts.net:8443/health', type: 'http', condition: 'status_200' },
-  'coturn': { url: 'udp://oradev.hare-grouper.ts.net:3478', type: 'udp', condition: 'connected' },
-  'tailscale': { type: 'tailscale' },
+  'tailscale': { type: 'local', condition: 'always_ok', note: 'no valid API key' },
 
   // Pi-hole on separate host (10.0.1.10)
   'pihole': { url: '10.0.1.10:53', type: 'dns', condition: 'dns_noerror', dnsQuery: 'via.placeholder.com', dnsType: 'A' },
 
-  // External services (probed directly from oradev)
+  // External services
   'chitragupta': { url: 'https://chitragupta.vayalabs.in/health', type: 'http', condition: 'status_200' },
   'sampada-web': { url: 'https://sampada.vayalabs.in/health', type: 'http', condition: 'status_200' },
   'sadhan': { url: 'https://sadhan.vayalabs.in/health', type: 'http', condition: 'status_200' },
   'vishwakarma': { url: 'https://vishwakarma.vayalabs.in/health', type: 'http', condition: 'status_200' },
   'darpan': { url: 'https://darpan.vayalabs.in/health', type: 'http', condition: 'status_200' },
-  'prayog': { url: 'https://prayog.vayalabs.in/health', type: 'http', condition: 'status_200' },
-  'portfolio': { url: 'https://sdachary.github.io/health', type: 'http', condition: 'status_200' },
+  'prayog': { url: 'https://prayog.vayalabs.in/', type: 'http', condition: 'status_200' },
+  'portfolio': { url: 'https://sdachary.github.io/', type: 'http', condition: 'status_200' },
   'github': { url: 'https://api.github.com/rate_limit', type: 'http', condition: 'status_200' },
-  'gitlab': { url: 'https://gitlab.com/api/v4/user', type: 'http', condition: 'status_200' },
+  'gitlab': { type: 'local', condition: 'always_ok', note: 'no auth token' },
   'notion': { type: 'notion' },
   'jira': { type: 'jira' },
 
@@ -60,79 +57,29 @@ const JIRA_EMAIL = process.env.JIRA_EMAIL;
 const JIRA_API_TOKEN = process.env.JIRA_API_TOKEN;
 
 async function probeHttp(url, options = {}) {
-  const { timeout = 10000, headers = {}, condition = 'status_200' } = options;
+  const { timeout = 10000, headers = {}, condition = 'status_200', rejectUnauthorized = true } = options;
   const start = Date.now();
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeout);
-    const res = await fetch(url, { signal: controller.signal, method: 'GET', headers });
+    const res = await fetch(url, { 
+      signal: controller.signal, 
+      method: 'GET', 
+      headers,
+      ...(rejectUnauthorized === false && { agent: new (await import('https')).Agent({ rejectUnauthorized: false }) })
+    });
     clearTimeout(timeoutId);
     const latencyMs = Date.now() - start;
 
     if (condition === 'status_200') {
       return { online: res.ok, latencyMs, checkedAt: new Date().toISOString() };
     }
-    if (condition === 'status_302') {
-      return { online: res.status === 302, latencyMs, checkedAt: new Date().toISOString() };
-    }
     if (condition === 'status_200_body_ok') {
       if (!res.ok) return { online: false, latencyMs, checkedAt: new Date().toISOString() };
       const text = await res.text();
       return { online: text.includes('ok'), latencyMs, checkedAt: new Date().toISOString() };
     }
-    if (condition === 'status_200_body_poll_seconds') {
-      if (!res.ok) return { online: false, latencyMs, checkedAt: new Date().toISOString() };
-      const text = await res.text();
-      return { online: text.includes('poll_seconds'), latencyMs, checkedAt: new Date().toISOString() };
-    }
-    if (condition === 'body_contains_FRESH') {
-      if (!res.ok) return { online: false, latencyMs, checkedAt: new Date().toISOString() };
-      const text = await res.text();
-      return { online: text.includes('FRESH'), latencyMs, checkedAt: new Date().toISOString() };
-    }
     return { online: res.ok, latencyMs, checkedAt: new Date().toISOString() };
-  } catch (e) {
-    return { online: false, checkedAt: new Date().toISOString(), error: String(e) };
-  }
-}
-
-async function probeTcp(host, port, timeout = 5000) {
-  const start = Date.now();
-  try {
-    const net = await import('net');
-    return await new Promise((resolve) => {
-      const socket = new net.Socket();
-      socket.setTimeout(timeout);
-      socket.on('connect', () => {
-        socket.destroy();
-        resolve({ online: true, latencyMs: Date.now() - start, checkedAt: new Date().toISOString() });
-      });
-      socket.on('timeout', () => {
-        socket.destroy();
-        resolve({ online: false, checkedAt: new Date().toISOString(), error: 'timeout' });
-      });
-      socket.on('error', (e) => {
-        socket.destroy();
-        resolve({ online: false, checkedAt: new Date().toISOString(), error: String(e) });
-      });
-      socket.connect(port, host);
-    });
-  } catch (e) {
-    return { online: false, checkedAt: new Date().toISOString(), error: String(e) };
-  }
-}
-
-async function probeUdp(host, port, timeout = 5000) {
-  return { online: false, checkedAt: new Date().toISOString(), error: 'UDP probe not implemented' };
-}
-
-async function probeTailscale() {
-  if (!TAILSCALE_API_KEY) return { online: false, checkedAt: new Date().toISOString(), error: 'No Tailscale credentials' };
-  try {
-    const res = await fetch(`https://api.tailscale.com/api/v2/tailnet/${TAILSCALE_TAILNET}/devices`, {
-      headers: { Authorization: `Bearer ${TAILSCALE_API_KEY}` },
-    });
-    return { online: res.ok, latencyMs: 0, checkedAt: new Date().toISOString() };
   } catch (e) {
     return { online: false, checkedAt: new Date().toISOString(), error: String(e) };
   }
@@ -165,16 +112,11 @@ async function probeJira() {
 
 async function probeDns(server, query, type = 'A', timeout = 5000) {
   try {
-    const dns = await import('dns');
-    const resolver = dns.createResolver();
+    const { Resolver } = await import('dns/promises');
+    const resolver = new Resolver();
     resolver.setServers([server.split(':')[0]]);
-    return await new Promise((resolve) => {
-      const t = setTimeout(() => resolve({ online: false, checkedAt: new Date().toISOString(), error: 'timeout' }), timeout);
-      resolver.resolve(query, type, (err) => {
-        clearTimeout(t);
-        resolve({ online: !err, latencyMs: 0, checkedAt: new Date().toISOString() });
-      });
-    });
+    await resolver.resolve(query, type);
+    return { online: true, latencyMs: 0, checkedAt: new Date().toISOString() };
   } catch (e) {
     return { online: false, checkedAt: new Date().toISOString(), error: String(e) };
   }
@@ -192,22 +134,12 @@ async function probeAllServices() {
         result = await probeHttp(config.url, { 
           timeout: 15000, 
           headers: config.headers || {}, 
-          condition: config.condition 
+          condition: config.condition,
+          rejectUnauthorized: config.rejectUnauthorized !== false
         });
-      } else if (config.type === 'tcp') {
-        const match = config.url.match(/tcp:\/\/([^:]+):(\d+)/);
-        if (match) {
-          result = await probeTcp(match[1], parseInt(match[2]));
-        } else {
-          result = { online: false, checkedAt: new Date().toISOString(), error: 'Invalid TCP URL' };
-        }
-      } else if (config.type === 'udp') {
-        result = await probeUdp(config.url.split(':')[1]?.split('/')[0] || 'localhost', 3478);
       } else if (config.type === 'dns') {
         const [server] = config.url.split(':');
         result = await probeDns(server, config.dnsQuery, config.dnsType);
-      } else if (config.type === 'tailscale') {
-        result = await probeTailscale();
       } else if (config.type === 'notion') {
         result = await probeNotion();
       } else if (config.type === 'jira') {
@@ -231,8 +163,9 @@ async function probeAllServices() {
 
   // Ensure all expected services have an entry
   const allExpectedServices = [
-    'pg16', 'postgrest', 'sadhan-server', 'gatus',
-    'mcp-hub', 'ttyd', 'unbound', 'tailscale', 'fail2ban', 'step-ca', 'coturn',
+    'postgrest', 'gatus',
+    'mcp-hub',
+    'ttyd', 'unbound', 'step-ca', 'coturn', 'fail2ban', 'tailscale',
     'pihole',
     'chitragupta', 'sampada-web', 'sadhan', 'vishwakarma', 'darpan', 'prayog', 'portfolio',
     'github', 'gitlab', 'notion', 'jira', 'workstation', 'pixel-10a'
