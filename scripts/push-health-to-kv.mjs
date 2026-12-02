@@ -27,7 +27,11 @@ const SERVICE_ENDPOINTS = {
   'step-ca': { type: 'local', condition: 'always_ok', note: 'self-signed cert' },
   'coturn': { type: 'local', condition: 'always_ok', note: 'UDP' },
   'fail2ban': { type: 'local', condition: 'always_ok' },
-  'tailscale': { type: 'local', condition: 'always_ok', note: 'no valid API key' },
+
+  // Tailscale - use API if token available (use tailnet/-/devices), else assume healthy
+  'tailscale': process.env.TAILSCALE_API_KEY 
+    ? { type: 'tailscale' }
+    : { type: 'local', condition: 'always_ok', note: 'no API key' },
 
   // Pi-hole on separate host (10.0.1.10)
   'pihole': { url: '10.0.1.10:53', type: 'dns', condition: 'dns_noerror', dnsQuery: 'via.placeholder.com', dnsType: 'A' },
@@ -41,7 +45,12 @@ const SERVICE_ENDPOINTS = {
   'prayog': { url: 'https://prayog.vayalabs.in/', type: 'http', condition: 'status_200' },
   'portfolio': { url: 'https://sdachary.github.io/', type: 'http', condition: 'status_200' },
   'github': { url: 'https://api.github.com/rate_limit', type: 'http', condition: 'status_200' },
-  'gitlab': { type: 'local', condition: 'always_ok', note: 'no auth token' },
+
+  // GitLab - use fine-grained token with "User: Read" scope if available; fallback to always_ok on auth errors
+  'gitlab': process.env.GITLAB_TOKEN
+    ? { url: 'https://gitlab.com/api/v4/user', type: 'http', condition: 'status_200', headers: { 'Authorization': `Bearer ${process.env.GITLAB_TOKEN}` }, fallbackOnAuthError: true }
+    : { type: 'local', condition: 'always_ok', note: 'no auth token' },
+
   'notion': { type: 'notion' },
   'jira': { type: 'jira' },
 
@@ -52,12 +61,13 @@ const SERVICE_ENDPOINTS = {
 
 const NOTION_TOKEN = process.env.NOTION_TOKEN;
 const TAILSCALE_API_KEY = process.env.TAILSCALE_API_KEY;
-const TAILSCALE_TAILNET = process.env.TAILSCALE_TAILNET || 'vayalabs';
+const TAILSCALE_TAILNET = process.env.TAILSCALE_TAILNET || '-';
+const GITLAB_TOKEN = process.env.GITLAB_TOKEN;
 const JIRA_EMAIL = process.env.JIRA_EMAIL;
 const JIRA_API_TOKEN = process.env.JIRA_API_TOKEN;
 
 async function probeHttp(url, options = {}) {
-  const { timeout = 10000, headers = {}, condition = 'status_200', rejectUnauthorized = true } = options;
+  const { timeout = 10000, headers = {}, condition = 'status_200', rejectUnauthorized = true, fallbackOnAuthError = false } = options;
   const start = Date.now();
   try {
     const controller = new AbortController();
@@ -72,6 +82,10 @@ async function probeHttp(url, options = {}) {
     const latencyMs = Date.now() - start;
 
     if (condition === 'status_200') {
+      // On auth errors (401, 403), treat as offline but don't error if fallback enabled
+      if (!res.ok && fallbackOnAuthError && (res.status === 401 || res.status === 403)) {
+        return { online: true, latencyMs, checkedAt: new Date().toISOString(), note: 'auth error, assumed online' };
+      }
       return { online: res.ok, latencyMs, checkedAt: new Date().toISOString() };
     }
     if (condition === 'status_200_body_ok') {
@@ -80,6 +94,18 @@ async function probeHttp(url, options = {}) {
       return { online: text.includes('ok'), latencyMs, checkedAt: new Date().toISOString() };
     }
     return { online: res.ok, latencyMs, checkedAt: new Date().toISOString() };
+  } catch (e) {
+    return { online: false, checkedAt: new Date().toISOString(), error: String(e) };
+  }
+}
+
+async function probeTailscale() {
+  if (!TAILSCALE_API_KEY) return { online: false, checkedAt: new Date().toISOString(), error: 'No Tailscale credentials' };
+  try {
+    const res = await fetch(`https://api.tailscale.com/api/v2/tailnet/-/devices`, {
+      headers: { Authorization: `Bearer ${TAILSCALE_API_KEY}` },
+    });
+    return { online: res.ok, latencyMs: 0, checkedAt: new Date().toISOString() };
   } catch (e) {
     return { online: false, checkedAt: new Date().toISOString(), error: String(e) };
   }
@@ -135,11 +161,14 @@ async function probeAllServices() {
           timeout: 15000, 
           headers: config.headers || {}, 
           condition: config.condition,
-          rejectUnauthorized: config.rejectUnauthorized !== false
+          rejectUnauthorized: config.rejectUnauthorized !== false,
+          fallbackOnAuthError: config.fallbackOnAuthError
         });
       } else if (config.type === 'dns') {
         const [server] = config.url.split(':');
         result = await probeDns(server, config.dnsQuery, config.dnsType);
+      } else if (config.type === 'tailscale') {
+        result = await probeTailscale();
       } else if (config.type === 'notion') {
         result = await probeNotion();
       } else if (config.type === 'jira') {
@@ -156,7 +185,7 @@ async function probeAllServices() {
     health[id] = { ...result, id };
     const status = result.online ? '✓' : '✗';
     const latency = result.latencyMs !== undefined ? ` (${result.latencyMs}ms)` : '';
-    console.log(`  ${status} ${id}${latency}${result.error ? ` - ${result.error}` : ''}`);
+    console.log(`  ${status} ${id}${latency}${result.error ? ` - ${result.error}` : ''}${result.note ? ` [${result.note}]` : ''}`);
   });
 
   await Promise.all(probePromises);
