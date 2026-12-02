@@ -552,6 +552,49 @@
   to { transform: rotate(360deg); }
 }
 
+/* WebGL fallback */
+.mc-webgl-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: var(--anatomy-page);
+  color: var(--anatomy-text);
+  text-align: center;
+}
+.mc-fallback-icon {
+  font-size: 48px;
+  opacity: 0.6;
+}
+.mc-webgl-fallback h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+.mc-webgl-fallback p {
+  margin: 0;
+  max-width: 400px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--anatomy-muted);
+}
+.mc-fallback-btn {
+  margin-top: 8px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  cursor: pointer;
+  font: 500 0.9rem var(--anatomy-sans, system-ui, sans-serif);
+  color: var(--anatomy-page);
+  background: var(--anatomy-strong);
+  border: 0;
+}
+.mc-fallback-btn:hover { filter: brightness(1.1); }
+
 .mc-error {
   position: fixed;
   inset: 0;

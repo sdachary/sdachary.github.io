@@ -64,16 +64,17 @@ function Header({ online, total }: { online: number; total: number }) {
   );
 }
 
-function Tools({ query, onQuery, theme, onTheme, view, onView, onRefresh, loading }: {
+function Tools({ query, onQuery, theme, onTheme, view, onView, onRefresh, loading, webglSupported }: {
   query: string; onQuery: (q: string) => void; theme: string; onTheme: () => void;
   view: string; onView: (v: ViewMode) => void;
   onRefresh: () => void;
   loading: boolean;
+  webglSupported: boolean;
 }) {
   return (
     <div className="mc-tools">
       <div className="mc-view-switch" role="group" aria-label="Choose a view of the board">
-        <button data-on={view === 'model'} aria-pressed={view === 'model'} onClick={() => onView('model')}>Model</button>
+        <button data-on={view === 'model'} aria-pressed={view === 'model'} onClick={() => onView('model')} disabled={!webglSupported} title={webglSupported ? '' : 'WebGL not supported'}>Model</button>
         <button data-on={view === 'map'} aria-pressed={view === 'map'} onClick={() => onView('map')}>Map</button>
       </div>
       <input
@@ -107,11 +108,23 @@ export default function Manacitra() {
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null);
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [webglSupported, setWebglSupported] = useState(true);
   const data = useManacitraStore(s => s.data);
   const setData = useManacitraStore(s => s.setData);
   const highContrast = useManacitraStore(s => s.highContrast);
   const setHighContrast = useManacitraStore(s => s.setHighContrast);
   useReducedMotion();
+
+  // Detect WebGL support on mount
+  useEffect(() => {
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      setWebglSupported(!!gl);
+    } catch {
+      setWebglSupported(false);
+    }
+  }, []);
 
   // map renders instantly; the model needs three.js to chunk in, so a fresh
   // visit lands on the map rather than a loading shell
@@ -230,6 +243,7 @@ export default function Manacitra() {
             }
           }}
           loading={refreshing}
+          webglSupported={webglSupported}
         />
       )}
 
@@ -245,7 +259,7 @@ export default function Manacitra() {
               onHover={(id) => setHovered(id)}
             />
           )}
-          {view === 'model' && (
+          {view === 'model' && webglSupported && (
             <Suspense fallback={<div className="mc-3d-loading">Building the model…</div>}>
               <Model3D
                 data={data}
@@ -258,6 +272,16 @@ export default function Manacitra() {
                 onReady={(api) => { modelRef.current = api; }}
               />
             </Suspense>
+          )}
+          {view === 'model' && !webglSupported && (
+            <div className="mc-webgl-fallback">
+              <div className="mc-fallback-icon">⚠</div>
+              <h3>WebGL not supported</h3>
+              <p>Your browser or device doesn't support WebGL, which is required for the 3D model view.</p>
+              <button onClick={() => setView('map')} className="mc-fallback-btn">
+                Switch to Map View
+              </button>
+            </div>
           )}
           {view === 'model' && hovered && tip && (
             <div className="mc-tip" data-on={stateOf(hovered)} style={{ position: 'fixed', left: tip.x, top: tip.y }}>
