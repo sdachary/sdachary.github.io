@@ -1,23 +1,5 @@
 [
   {
-    "name": "BEPARA",
-    "slug": "bepara",
-    "status": "Live",
-    "status_key": "live",
-    "description": "GST-compliant billing, inventory, and e-way bill management for Indian businesses. Built with Next.js + Supabase + Cloudflare Pages.",
-    "tags": [
-      "Next.js",
-      "React",
-      "Tailwind",
-      "TypeScript",
-      "Supabase"
-    ],
-    "live_url": "https://bepara.vayalabs.in/",
-    "local": true,
-    "last_updated": "2026-08-25",
-    "github_remote": "git@github.com:sdachary/bepara.git"
-  },
-  {
     "name": "CHITRAGUPTA",
     "slug": "chitragupta",
     "status": "Live",
@@ -40,7 +22,7 @@
     "slug": "darpan",
     "status": "Live",
     "status_key": "live",
-    "description": "DPDP compliance platform — AI-driven privacy audits that crawl a site's pages, analyze data handling, flag compliance gaps, and generate PDF reports. React + Vite frontend, Cloudflare Workers + D1 backend.",
+    "description": "DPDP compliance platform \u2014 AI-driven privacy audits that crawl a site's pages, analyze data handling, flag compliance gaps, and generate PDF reports. React + Vite frontend, Cloudflare Workers + D1 backend.",
     "tags": [
       "React",
       "Vite",
@@ -53,22 +35,6 @@
     "local": false,
     "last_updated": "2026-07-31",
     "github_remote": "git@github.com:sdachary/darpan.git"
-  },
-  {
-    "name": "UDHYAM",
-    "slug": "udhyam",
-    "status": "Live",
-    "status_key": "live",
-    "description": "Jewellery retail management SaaS. Real-time dashboard for inventory, gold rate tracking, sales, customer ledger, billing, and financial settlement. Better-Auth + CF Workers + Supabase.",
-    "tags": [
-      "Cloudflare Pages",
-      "Supabase",
-      "JavaScript"
-    ],
-    "live_url": "https://udhyam.vayalabs.in/",
-    "local": true,
-    "last_updated": "2026-07-26",
-    "github_remote": "git@github.com:sdachary/udhyam.git"
   },
   {
     "name": "KARMA",
@@ -90,7 +56,7 @@
     "slug": "sampada",
     "status": "Open Source",
     "status_key": "open-source",
-    "description": "Personal finance OS — self-hosted, open-source tool for tracking wealth, investments, and financial goals. From debt to zero to wealth.",
+    "description": "Personal finance OS \u2014 self-hosted, open-source tool for tracking wealth, investments, and financial goals. From debt to zero to wealth.",
     "tags": [
       "Ruby",
       "Rails",
@@ -108,7 +74,7 @@
     "slug": "prayog",
     "status": "Live",
     "status_key": "live",
-    "description": "Standalone browser utilities and games — WebRTC file transfer (Sandesh), file scanner (Drishti), PC cleanup (Shuddhi), audio extractor (Badhai), Snake & Ladder, Color Match. Formerly narad.",
+    "description": "Standalone browser utilities and games \u2014 WebRTC file transfer (Sandesh), file scanner (Drishti), PC cleanup (Shuddhi), audio extractor (Badhai), Snake & Ladder, Color Match. Formerly narad.",
     "tags": [
       "Cloudflare Pages",
       "WebRTC",
@@ -124,7 +90,7 @@
     "slug": "mcp-hub",
     "status": "Local / Standalone",
     "status_key": "local",
-    "description": "Unified AI Agent Orchestration Platform — 21 skills, 23 specialized agents via SSE transport on port 3000. Multi-provider AI routing, DAG workflow engine, skill evolution system, and memory-augmented agents.",
+    "description": "Unified AI Agent Orchestration Platform \u2014 21 skills, 23 specialized agents via SSE transport on port 3000. Multi-provider AI routing, DAG workflow engine, skill evolution system, and memory-augmented agents.",
     "tags": [
       "Python",
       "FastAPI",
@@ -141,7 +107,7 @@
     "slug": "sadhan",
     "status": "Live",
     "status_key": "live",
-    "description": "Modern career platform — government job alerts, application tracking, and AI-assisted CV tools that keep you in control of the hunt. Next.js + Supabase on Cloudflare Pages.",
+    "description": "Modern career platform \u2014 government job alerts, application tracking, and AI-assisted CV tools that keep you in control of the hunt. Next.js + Supabase on Cloudflare Pages.",
     "tags": [
       "Next.js",
       "React",
@@ -171,11 +137,11 @@
     "github_remote": "git@github.com:sdachary/vishwakarma.git"
   },
   {
-    "name": "MĀNACITRA",
+    "name": "M\u0100NACITRA",
     "slug": "manacitra",
     "status": "Live",
     "status_key": "live",
-    "description": "AcharyLab ops map — flat 2D SVG diagram of every VM, service, and Cloudflare app across four zones with live health checks, brand logos, and animated flow connections. Built with React + framer-motion.",
+    "description": "AcharyLab ops map \u2014 flat 2D SVG diagram of every VM, service, and Cloudflare app across four zones with live health checks, brand logos, and animated flow connections. Built with React + framer-motion.",
     "tags": [
       "React",
       "SVG",

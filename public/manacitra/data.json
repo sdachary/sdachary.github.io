@@ -4,7 +4,7 @@
       "id": "oradb",
       "name": "oradb",
       "label": "DATA TIER",
-      "subtitle": "",
+      "subtitle": "PostgreSQL 16 · PostgREST · Sadhan Server · Gatus",
       "x": 12,
       "z": -4,
       "color": "#3b82f6",
@@ -21,7 +21,7 @@
           "meta": {
             "protocol": "TCP 5432",
             "dataStored": "All app schemas",
-            "pii": "Yes — identity data",
+            "pii": "Yes \u2014 identity data",
             "topology": "oradb only, single node"
           }
         },
@@ -35,58 +35,17 @@
           "desc": "Auto-generated REST API from PG schema. Port 3000."
         },
         {
-          "id": "redis",
-          "name": "Redis",
-          "type": "cache",
-          "logo": "redis",
-          "color": "#dc2626",
-          "h": 1.4,
-          "desc": "Cache & queue. Sampada Rack::Attack + Sidekiq. Port 6379."
-        },
-        {
-          "id": "better-auth",
-          "name": "Better-Auth",
-          "type": "auth",
-          "logo": "auth",
-          "color": "#7c3aed",
-          "h": 2,
-          "desc": "Auth server. Session tokens, PG16. Port 4000."
-        },
-        {
-          "id": "mail-relay",
-          "name": "Mail-Relay",
-          "type": "service",
-          "logo": "mail",
-          "color": "#f59e0b",
-          "h": 1.2,
-          "desc": "Email relay. Gmail SMTP fallback chain. Port 4001."
-        },
-        {
-          "id": "sampada-api",
-          "name": "Sampada API",
-          "type": "app",
-          "logo": "rails",
-          "color": "#22c55e",
-          "h": 2.2,
-          "desc": "Personal finance OS. Rails 7.2 + Sidekiq. Port 3002."
-        },
-        {
-          "id": "bepara-api",
-          "name": "Bepara API",
-          "type": "api",
-          "logo": "nextdotjs",
-          "color": "#0d9488",
-          "h": 1.5,
-          "desc": "Next.js API server. Inventory management. Port 3001."
-        },
-        {
           "id": "sadhan-server",
           "name": "Sadhan Server",
           "type": "app",
           "logo": "nextdotjs",
           "color": "#6366f1",
           "h": 1.6,
-          "desc": "Next.js server. Career platform APIs. Port 4002."
+          "desc": "Next.js API server. Career platform APIs. Port 4002.",
+          "meta": {
+            "protocol": "HTTP 4002",
+            "topology": "oradb, Next.js on oradb"
+          }
         },
         {
           "id": "gatus",
@@ -95,7 +54,11 @@
           "logo": "monitor",
           "color": "#eab308",
           "h": 1,
-          "desc": "Self-hosted service health monitoring. Port 8080."
+          "desc": "Self-hosted service health monitoring. Port 8080.",
+          "meta": {
+            "protocol": "HTTP 8080",
+            "topology": "oradb, Gatus UI"
+          }
         }
       ]
     },
@@ -103,7 +66,7 @@
       "id": "oradev",
       "name": "oradev",
       "label": "AI TIER",
-      "subtitle": "",
+      "subtitle": "MCP Hub · ttyd · Unbound · Tailscale · Certs · TURN",
       "x": -12,
       "z": 7,
       "color": "#7c3aed",
@@ -126,20 +89,6 @@
           "color": "#22c55e",
           "h": 1,
           "desc": "Web terminal. Browser-based SSH. Port 7681."
-        },
-        {
-          "id": "pihole",
-          "name": "Pi-hole",
-          "type": "dns",
-          "logo": "pihole",
-          "color": "#3498db",
-          "h": 1.4,
-          "desc": "Network-wide ad-blocking DNS. Gravity 1.9M domains, home + tailnet.",
-          "meta": {
-            "protocol": "UDP/TCP 53",
-            "upstream": "unbound (5335)",
-            "topology": "Docker on oradev, home bridge"
-          }
         },
         {
           "id": "unbound",
@@ -204,8 +153,34 @@
           "meta": {
             "protocol": "UDP 3478 + 49152-65535",
             "upstream": "prayog (Sandesh browser)",
-            "pii": "No — relay data not inspected",
+            "pii": "No \u2014 relay data not inspected",
             "topology": "oradev, public UDP"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pihole-host",
+      "name": "pihole-host",
+      "label": "DNS TIER",
+      "subtitle": "Pi-hole \u00b7 Ad-blocking DNS",
+      "x": 12,
+      "z": 14,
+      "color": "#3498db",
+      "size": 3.5,
+      "services": [
+        {
+          "id": "pihole",
+          "name": "Pi-hole",
+          "type": "dns",
+          "logo": "pihole",
+          "color": "#3498db",
+          "h": 1.4,
+          "desc": "Network-wide ad-blocking DNS. Gravity 1.9M domains, home + tailnet.",
+          "meta": {
+            "protocol": "UDP/TCP 53",
+            "upstream": "unbound (5335)",
+            "topology": "Docker on 10.0.1.10, home bridge"
           }
         }
       ]
@@ -214,7 +189,7 @@
       "id": "cloudflare",
       "name": "cloudflare",
       "label": "EDGE TIER",
-      "subtitle": "Pages · 10 apps",
+      "subtitle": "Pages \u00b7 7 apps",
       "x": -12,
       "z": -4,
       "color": "#f38020",
@@ -228,24 +203,6 @@
           "color": "#f97316",
           "url": "https://chitragupta.vayalabs.in",
           "desc": "Business ledger. Vite + Hono/TS. GST/TDS."
-        },
-        {
-          "id": "bepara",
-          "name": "Bepara",
-          "type": "app",
-          "logo": "nextdotjs",
-          "color": "#3b82f6",
-          "url": "https://bepara.vayalabs.in",
-          "desc": "Inventory SaaS. Next.js 16. Barcode scanning."
-        },
-        {
-          "id": "udhyam",
-          "name": "Udhyam",
-          "type": "app",
-          "logo": "html5",
-          "color": "#eab308",
-          "url": "https://udhyam.vayalabs.in",
-          "desc": "Jewellery retail. Static HTML + Supabase."
         },
         {
           "id": "sampada-web",
@@ -307,7 +264,7 @@
       "id": "external",
       "name": "external",
       "label": "EXTERNAL",
-      "subtitle": "Third-party",
+      "subtitle": "Third-party SaaS",
       "x": 12,
       "z": 7,
       "color": "#64748b",
@@ -324,19 +281,40 @@
           "desc": "Source control. CI via GitHub Actions."
         },
         {
+          "id": "gitlab",
+          "name": "GitLab",
+          "type": "scm",
+          "logo": "gitlab",
+          "color": "#fc6d26",
+          "h": 1.6,
+          "url": "https://gitlab.com/sdachary",
+          "desc": "Mirror & CI. Backup source control."
+        },
+        {
           "id": "notion",
           "name": "Notion",
           "type": "saas",
           "logo": "notion",
           "color": "#ffffff",
           "h": 3.2,
+          "url": "https://notion.so",
           "desc": "Task tracking and knowledge base. ACHA Tasks DB.",
           "meta": {
             "protocol": "HTTPS",
             "dataStored": "Tasks, wiki content",
-            "pii": "No — team workspace",
+            "pii": "No \u2014 team workspace",
             "topology": "External SaaS"
           }
+        },
+        {
+          "id": "jira",
+          "name": "Jira",
+          "type": "saas",
+          "logo": "jira",
+          "color": "#0052cc",
+          "h": 2.2,
+          "url": "https://vayalabs.atlassian.net",
+          "desc": "Task tracking and project management. KAN board."
         }
       ]
     },
@@ -344,7 +322,7 @@
       "id": "personal",
       "name": "home",
       "label": "HOME TIER",
-      "subtitle": "tailnet · DNS clients",
+      "subtitle": "tailnet \u00b7 DNS clients",
       "x": 0,
       "z": 14,
       "color": "#db2777",
@@ -386,18 +364,8 @@
       "label": "API"
     },
     {
-      "from": "bepara",
-      "to": "oradb",
-      "label": "API"
-    },
-    {
-      "from": "udhyam",
-      "to": "oradb",
-      "label": "API"
-    },
-    {
       "from": "sampada-web",
-      "to": "sampada-api",
+      "to": "oradb",
       "label": "API"
     },
     {
@@ -423,27 +391,7 @@
     {
       "from": "mcp-hub",
       "to": "oradb",
-      "label": "MCP → DB"
-    },
-    {
-      "from": "better-auth",
-      "to": "pg16",
-      "label": "Auth DB"
-    },
-    {
-      "from": "bepara-api",
-      "to": "pg16",
-      "label": "DB"
-    },
-    {
-      "from": "sampada-api",
-      "to": "redis",
-      "label": "Queue"
-    },
-    {
-      "from": "sampada-api",
-      "to": "pg16",
-      "label": "DB"
+      "label": "MCP \u2192 DB"
     },
     {
       "from": "sadhan-server",
@@ -479,136 +427,126 @@
       "from": "mcp-hub",
       "to": "notion",
       "label": "API"
+    },
+    {
+      "from": "mcp-hub",
+      "to": "jira",
+      "label": "API"
+    },
+    {
+      "from": "mcp-hub",
+      "to": "github",
+      "label": "API"
     }
   ],
-  "generated_at": "2026-11-30T00:00:39.911Z",
+  "generated_at": "2026-12-02T18:00:00.000Z",
   "stats": {
-    "total_services": 30,
-    "online": 14,
-    "zones": 5,
-    "connections": 20,
-    "total": 30
+    "total_services": 25,
+    "online": 15,
+    "zones": 6,
+    "connections": 16,
+    "total": 25
   },
   "health": {
+    "pg16": {
+      "online": false,
+      "checked_at": "2026-12-02T18:00:00.000Z"
+    },
     "postgrest": {
       "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "better-auth": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "mail-relay": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "sampada-api": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "bepara-api": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "sadhan-server": {
       "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "gatus": {
       "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "pg16": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "redis": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "mcp-hub": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "ttyd": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "step-ca": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "coturn": {
-      "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "pihole": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "unbound": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "tailscale": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "fail2ban": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
-    "workstation": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "pixel-10a": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "github": {
+    "step-ca": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
-    "notion": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+    "coturn": {
+      "online": true,
+      "checked_at": "2026-12-02T18:00:00.000Z"
+    },
+    "pihole": {
+      "online": true,
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "chitragupta": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "bepara": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
-    },
-    "udhyam": {
-      "online": false,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "sampada-web": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "sadhan": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "vishwakarma": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "darpan": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "prayog": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
     },
     "portfolio": {
       "online": true,
-      "checked_at": "2026-11-30T00:00:39.911Z"
+      "checked_at": "2026-12-02T18:00:00.000Z"
+    },
+    "github": {
+      "online": true,
+      "checked_at": "2026-12-02T18:00:00.000Z"
+    },
+    "gitlab": {
+      "online": true,
+      "checked_at": "2026-12-02T18:00:00.000Z"
+    },
+    "notion": {
+      "online": false,
+      "checked_at": "2026-12-02T18:00:00.000Z"
+    },
+    "jira": {
+      "online": true,
+      "checked_at": "2026-12-02T18:00:00.000Z"
+    },
+    "workstation": {
+      "online": false,
+      "checked_at": "2026-12-02T18:00:00.000Z"
+    },
+    "pixel-10a": {
+      "online": false,
+      "checked_at": "2026-12-02T18:00:00.000Z"
     }
   }
 }

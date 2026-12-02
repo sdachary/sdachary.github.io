@@ -64,9 +64,11 @@ function Header({ online, total }: { online: number; total: number }) {
   );
 }
 
-function Tools({ query, onQuery, theme, onTheme, view, onView }: {
+function Tools({ query, onQuery, theme, onTheme, view, onView, onRefresh, loading }: {
   query: string; onQuery: (q: string) => void; theme: string; onTheme: () => void;
   view: string; onView: (v: ViewMode) => void;
+  onRefresh: () => void;
+  loading: boolean;
 }) {
   return (
     <div className="mc-tools">
@@ -82,8 +84,9 @@ function Tools({ query, onQuery, theme, onTheme, view, onView }: {
         aria-label="Find a service"
         className="mc-search"
       />
-      {/* embedded, the portfolio's toggle is the only one — ours would be a
-          second switch that cannot reach it */}
+      <button onClick={onRefresh} aria-label="Refresh health data" className={`mc-icon-btn ${loading ? 'refreshing' : ''}`} title="Refresh health" disabled={loading}>
+        ⟳
+      </button>
       {!embedded && (
         <button onClick={onTheme} aria-label="Toggle light and dark plate" className="mc-icon-btn" title="Light / dark plate">
           {theme === 'light' ? '◐' : '◑'}
@@ -103,6 +106,7 @@ export default function Manacitra() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null);
   const [query, setQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const data = useManacitraStore(s => s.data);
   const setData = useManacitraStore(s => s.setData);
   const highContrast = useManacitraStore(s => s.highContrast);
@@ -143,8 +147,13 @@ export default function Manacitra() {
   }, [query, data]);
 
   useEffect(() => {
-    fetch('/manacitra/data.json')
-      .then(r => r.json())
+    // Fetch from Cloudflare Worker (deployed at portfolio-worker.sdachary-582.workers.dev)
+    const workerUrl = 'https://portfolio-worker.sdachary-582.workers.dev/api/manacitra';
+    fetch(workerUrl)
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d: ManacitraData) => {
         setProgress(70); setStatus('Lighting lamps…');
         setData(d);
@@ -202,6 +211,25 @@ export default function Manacitra() {
           onTheme={() => setHighContrast(!highContrast)}
           view={view}
           onView={(v) => { setView(v); localStorage.setItem('manacitra_view', v); }}
+          onRefresh={async () => {
+            setRefreshing(true);
+            setStatus('Refreshing…');
+            setProgress(50);
+            try {
+              const res = await fetch('https://portfolio-worker.sdachary-582.workers.dev/api/manacitra?refresh=1');
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              const d: ManacitraData = await res.json();
+              setData(d);
+              setHealth(d.health || {});
+              setProgress(100);
+              setStatus('Refreshed');
+            } catch {
+              setStatus('Refresh failed');
+            } finally {
+              setRefreshing(false);
+            }
+          }}
+          loading={refreshing}
         />
       )}
 

@@ -1,5 +1,45 @@
 [
   {
+    "kind": "build",
+    "phase": "Phase 67",
+    "project": "INFRA",
+    "description": "Cloudflare deployment audit + cleanup (57 stale Pages deployments, 2 orphan Workers deleted). bepara fully retired 2026-12-01, udhyam merged into chitragupta and retired. karma frontend 404 since 2026-11-22; Pages deploy workflow gone.",
+    "date": "2026-12-02",
+    "status": "completed"
+  },
+  {
+    "kind": "build",
+    "phase": "Phase 67",
+    "project": "INFRA",
+    "description": "VM maintenance: resolved SIGPIPE in stale-socket cleanup (vm-maintenance.sh grep -q \u2192 grep -c fix). Orphaned /run/docker.sock and /run/tailscale/sock deleted on both VMs. tailscaled restarted, narad-tailscale service green. 0 sockets removed by fixed cleanup.",
+    "date": "2026-12-02",
+    "status": "completed"
+  },
+  {
+    "kind": "build",
+    "phase": "Phase 67",
+    "project": "INFRA",
+    "description": "bepara fully retired (code + deployments + inventory): Cloudflare Workers bepara-api-production + bepara-api-preview deleted. Caddy /api/* now returns 410 Gone. Gatus bepara-api endpoint removed. Architecture.yaml, security-sweep.sh, restore-env.sh, stale-ref-scanner.py all updated to remove bepara references.",
+    "date": "2026-12-01",
+    "status": "completed"
+  },
+  {
+    "kind": "build",
+    "phase": "Phase 67",
+    "project": "INFRA",
+    "description": "udhyam retired (service-by-service cleanup #2): merged into chitragupta during 2026-11 consolidation. UDhyam CF Pages project deleted, github repo archived, udhyam.vayalabs.in dead (000). PG schema in postgres DB kept for rollback only. Gatus udhyam endpoint removed. Architecture.yaml, security-sweep.sh, restore-env.sh, stale-ref-scanner.py updated.",
+    "date": "2026-12-01",
+    "status": "completed"
+  },
+  {
+    "kind": "bugfix",
+    "phase": "Phase 67",
+    "project": "INFRA",
+    "description": "karma frontend broken: karma.vayalabs.in returns 404 since 2026-11-22. Repo has only ci.yml \u2014 Pages deploy workflow gone, so project cannot rebuild. One live build 404s at root even though karma/frontend/index.html exists (publishes wrong directory). Backend is Python FastAPI on Koyeb (/health on :8000). Fix or retire frontend decided.",
+    "date": "2026-12-01",
+    "status": "in-progress"
+  },
+  {
     "kind": "chore",
     "phase": "Phase 66",
     "project": "PORTFOLIO",
@@ -19,7 +59,7 @@
     "kind": "feature",
     "phase": "Phase 65",
     "project": "PORTFOLIO",
-    "description": "Hero redesign: floating 3D Mānacitra board with pointer tilt + quiet hero mode",
+    "description": "Hero redesign: floating 3D M\u0101nacitra board with pointer tilt + quiet hero mode",
     "date": "2026-11-20",
     "status": "completed"
   },
@@ -75,7 +115,7 @@
     "kind": "feature",
     "phase": "Phase 57",
     "project": "SAMPADA",
-    "description": "Web Push notifications — VAPID keys, SOPS+age encryption, Sidekiq delivery jobs, service worker",
+    "description": "Web Push notifications \u2014 VAPID keys, SOPS+age encryption, Sidekiq delivery jobs, service worker",
     "date": "2026-09-04",
     "status": "completed"
   },
@@ -83,7 +123,7 @@
     "kind": "feature",
     "phase": "Phase 57",
     "project": "PORTFOLIO",
-    "description": "Portfolio content refresh — resume update, skills sync from repos, blog posts, experience from resume",
+    "description": "Portfolio content refresh \u2014 resume update, skills sync from repos, blog posts, experience from resume",
     "date": "2026-09-04",
     "status": "completed"
   },
@@ -91,7 +131,7 @@
     "kind": "feature",
     "phase": "Phase 57",
     "project": "SAMPADA",
-    "description": "Natural language transaction entry — type '₹500 lunch' and the form auto-fills amount, description, and type",
+    "description": "Natural language transaction entry \u2014 type '\u20b9500 lunch' and the form auto-fills amount, description, and type",
     "date": "2026-09-04",
     "status": "completed"
   },
@@ -115,7 +155,7 @@
     "kind": "build",
     "phase": "Phase 60",
     "project": "SADHAN",
-    "description": "Sadhan career-ops: seed the multi-tenant pipeline (BYOK compute) — audit + reproducibility",
+    "description": "Sadhan career-ops: seed the multi-tenant pipeline (BYOK compute) \u2014 audit + reproducibility",
     "date": "2026-08-30",
     "status": "completed"
   },
@@ -123,7 +163,7 @@
     "kind": "test",
     "phase": "Phase 64",
     "project": "UDHYAM",
-    "description": "Sprint 3 UAT — All Apps (excl. Udhyam)",
+    "description": "Sprint 3 UAT \u2014 All Apps (excl. Udhyam)",
     "date": "2026-08-30",
     "status": "completed"
   },
@@ -219,7 +259,7 @@
     "kind": "feature",
     "phase": "Phase 61",
     "project": "BEPARA",
-    "description": "Bepara UX refinement — crisp & polished, page by page (GST use case)",
+    "description": "Bepara UX refinement \u2014 crisp & polished, page by page (GST use case)",
     "date": "2026-08-30",
     "status": "completed"
   },
@@ -227,7 +267,7 @@
     "kind": "feature",
     "phase": "Phase 63",
     "project": "INFRA",
-    "description": "Pi-hole DNS watchdog — EasyList/EasyPrivacy gravity validated, config reconciled (oradev)",
+    "description": "Pi-hole DNS watchdog \u2014 EasyList/EasyPrivacy gravity validated, config reconciled (oradev)",
     "date": "2026-08-30",
     "status": "completed"
   },
@@ -235,7 +275,7 @@
     "kind": "bugfix",
     "phase": "",
     "project": "ACHARYLAB",
-    "description": "Tailscale DNS fix on workstation — accept-dns=false (systemd-resolved no longer routes all DNS via tailscale0)",
+    "description": "Tailscale DNS fix on workstation \u2014 accept-dns=false (systemd-resolved no longer routes all DNS via tailscale0)",
     "date": "2026-08-30",
     "status": "completed"
   },

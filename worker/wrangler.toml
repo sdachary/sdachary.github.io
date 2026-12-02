@@ -1,4 +1,4 @@
-name = "portfolio-contact"
+name = "portfolio-worker"
 main = "src/index.ts"
 compatibility_date = "2025-04-01"
 
@@ -8,3 +8,14 @@ NOTION_DATABASE_ID = "3d758aef-cf9d-8164-9d2c-e3519633dbc8"
 [[kv_namespaces]]
 binding = "RATE_LIMIT"
 id = "4e4e206596dd4b08a1937841352d6a9f"
+
+[[kv_namespaces]]
+binding = "MANACITRA_KV"
+id = "34ee03d19291422a80aabeb309143e2d"
+
+# Environment-specific overrides
+[env.production]
+name = "portfolio-worker-prod"
+
+[env.preview]
+name = "portfolio-worker-preview"

@@ -1,40 +1,37 @@
 // world.mjs — pure layout model: bays, stations, jack slots, line strips,
-// home box, and cord routes derived from data.json. No kit imports.
+// home tier on wall (not desk box), and cord routes derived from data.json.
 
 export const PITCH_X = 30;                 // station cell width
-export const ROW_Z = [40, 74, 108];        // jack-row centre heights (bottom row first)
-export const HOLE_PITCH = 6.4;             // jack-hole spacing inside a station (rOut 2.8 + 0.8 clearance)
-export const LANE_Y0 = -12.2;              // shallowest cord lane (leaves room to bend out of a plug)
+export const ROW_Z = [40, 74, 108, 142];   // jack-row centre heights (bottom row first) - added 4th row for home tier
+export const HOLE_PITCH = 6.4;             // jack-hole spacing inside a station
+export const LANE_Y0 = -12.2;              // shallowest cord lane
 export const LANE_STEP = 3.2;              // cord diameter 2.4 + 0.8 gap
-export const BOX_OUT_Y = 82;               // home-box cords leave the face and rise here
-export const BOX_TOP_Z = 114;              // over the frame, above the top jack row
 export const FACE_Y = -36;                 // wall panel front face
-export const PANEL = { y: -44, d: 8, z0: 8, z1: 134 };
+export const PANEL = { y: -44, d: 8, z0: 8, z1: 148 };  // extended panel height for home tier
 export const STRIP = { z0: 16, z1: 24, zc: 20, d: 1.6, faceY: -34.4, x0: 14, pitch: 8 };
 export const DESK = { x: -224, y: -44, w: 440, d: 110, r: 10, top: 8 };
-export const BOX = { x: -70, y: 17, w: 90, d: 36, r: 4, top: 40, faceY: 53, zc: 24 };
 export const CORD_R = 1.2;
-export const PLUG_LEN = 10.6;              // plug length beyond its 0.3 proud puck
-export const CORD_END = 10.9;              // face -> cord end (0.3 puck + 10.6 plug)
+export const PLUG_LEN = 10.6;
+export const CORD_END = 10.9;
 export const BAY_X0 = -210;
 export const BAY_GAP = 6;
 
-export const rowsFor = (n) => (n <= 2 ? 1 : n <= 6 ? 2 : 3);
+export const rowsFor = (n) => (n <= 2 ? 1 : n <= 6 ? 2 : n <= 10 ? 3 : 4);
 
 export function buildWorld(data) {
   const zoneIds = new Set(data.zones.map((z) => z.id));
   const nodeOf = (id) => (zoneIds.has(id) ? `zone:${id}` : `svc:${id}`);
 
-  // --- bays along the back wall (edge -> data -> dev -> outside) -----------------
-  const WALL_ORDER = ["cloudflare", "oradb", "oradev", "external"];
+  // --- bays along the back wall (edge -> data -> dev -> external -> home) ---
+  const WALL_ORDER = ["cloudflare", "oradb", "oradev", "external", "personal"];
   const wallZones = data.zones
-    .filter((z) => z.id !== "personal")
     .slice()
     .sort((a, b) => {
       const ia = WALL_ORDER.indexOf(a.id);
       const ib = WALL_ORDER.indexOf(b.id);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
     });
+
   const bays = [];
   let x = BAY_X0;
   for (const zone of wallZones) {
@@ -65,25 +62,8 @@ export function buildWorld(data) {
     x += w + BAY_GAP;
   }
 
-  // --- home subscriber box on the desk -----------------------------------------
-  const home = data.zones.find((z) => z.id === "personal");
-  const boxCentre = BOX.x + BOX.w / 2;
-  const box = home
-    ? {
-        zone: home,
-        stations: home.services.map((svc, i) => ({
-          svc,
-          node: `svc:${svc.id}`,
-          place: "box",
-          cx: boxCentre + (i - (home.services.length - 1) / 2) * PITCH_X,
-          zc: BOX.zc,
-          faceY: BOX.faceY,
-          holes: [],
-        })),
-      }
-    : null;
-
-  const stations = [...bays.flatMap((b) => b.stations), ...(box ? box.stations : [])];
+  // No desk box - home tier is now part of the wall bays
+  const stations = bays.flatMap((b) => b.stations);
   const stationByNode = new Map(stations.map((s) => [s.node, s]));
   const bayByNode = new Map(bays.map((b) => [b.strip.node, b]));
 
@@ -134,10 +114,6 @@ export function buildWorld(data) {
   const placeOf = (nodeId) => stationByNode.get(nodeId)?.place || "wall";
 
   // --- cord routes ---------------------------------------------------------------
-  // One cord per depth lane, and lane-mates are x-disjoint (greedy interval
-  // colouring), so two cords in the same plane can never cross. Every cord
-  // leaves and enters its jack exactly along the plug axis, which keeps the
-  // plug tip flush on the jack face for the audit's terminal check.
   for (const c of conns) {
     c.a = nodeOf(c.from);
     c.b = nodeOf(c.to);
@@ -147,32 +123,24 @@ export function buildWorld(data) {
     const faceB = faceOf(c.b);
     c.endA = [holeA.x, faceA + CORD_END, holeA.z];
     c.endB = [holeB.x, faceB + CORD_END, holeB.z];
-    c.boxSide = placeOf(c.a) === "box" ? "a" : placeOf(c.b) === "box" ? "b" : null;
-    c.kind = c.boxSide ? "box-wall" : "wall-wall";
+    c.kind = "wall-wall";
   }
-  // Cord shape in the wall plane (x,z): out of the jack along the plug axis, a
-  // flat-topped slack hang, then into the far jack. The depth lane (y) is picked
-  // further down, once every jack fan the cord has to clear is known.
+
   for (const c of conns) {
     const [xA, , zA] = c.endA;
     const [xB, , zB] = c.endB;
     c.dx = xB - xA;
     c.floor = Math.max(12, Math.min(zA, zB) - 8 - Math.min(16, Math.abs(c.dx) * 0.06));
-    // Jacks in the same column would send a sagging cord down and back up the
-    // same line, so close pairs hang on a circular arc that bulges sideways.
-    c.swing = c.boxSide || Math.abs(c.dx) >= 12 ? 0 : 8;
-    c.span = !c.boxSide && Math.abs(c.dx) < 5
+    c.swing = Math.abs(c.dx) >= 12 ? 0 : 8;
+    c.span = Math.abs(c.dx) < 5
       ? arcSpan(xA, xB, zA, zB, Math.min(Math.abs(zA - zB) * 0.26, 14))
       : hang(xA, xB, zA, zB, c.floor, c.swing);
     c.lo = Math.min(...c.span.map((p) => p[0]));
     c.hi = Math.max(...c.span.map((p) => p[0]));
   }
 
-  // A cord that falls past another cord's jack has to hang deeper than it: a
-  // jack's plug fan spans every shallower lane, so a shallower cord would cut
-  // straight through it. Order the wall cords by that constraint, then pack them
-  // into lanes whose cords are x-disjoint (same-lane cords can then never meet).
-  const wall = conns.filter((c) => !c.boxSide);
+  // Order cords by jack-clearing constraints, pack into x-disjoint lanes
+  const wall = conns;
   const jacks = wall.map((c) => [[c.endA[0], c.endA[2]], [c.endB[0], c.endB[2]]]);
   const deeper = new Map(wall.map((c) => [c.idx, new Set()]));
   const shallower = new Map(wall.map((c) => [c.idx, new Set()]));
@@ -195,12 +163,12 @@ export function buildWorld(data) {
     for (const idx of todo) {
       if (![...deeper.get(idx)].some((d) => todo.has(d))) { pick = idx; break; }
     }
-    if (pick === null) pick = [...todo][0]; // constraint cycle: fall back to file order
+    if (pick === null) pick = [...todo][0];
     todo.delete(pick);
     order.push(pick);
   }
   const laneOfCord = new Map();
-  const lanes = []; // [{ lo, hi }] per lane
+  const lanes = [];
   for (const idx of order) {
     const c = wall.find((w) => w.idx === idx);
     let lane = 0;
@@ -209,31 +177,45 @@ export function buildWorld(data) {
     (lanes[lane] ||= []).push(c);
     laneOfCord.set(idx, lane);
   }
-  // box cords take the deepest lanes, past every wall cord
-  for (const c of conns.filter((c) => c.boxSide)) laneOfCord.set(c.idx, lanes.length + conns.filter((b) => b.boxSide).indexOf(c));
-  let boxRuns = 0;
   for (const c of conns) {
     const lane = LANE_Y0 + laneOfCord.get(c.idx) * LANE_STEP;
     c.lane = lane;
-    if (!c.boxSide) {
-      c.route = [c.endA, ...c.span.map(([x, z]) => [x, lane, z]), c.endB];
-    } else {
-      // Box cords leave the face, rise in front of the box, then run across the
-      // frame above the top jack row and drop in their lane to the wall jack.
-      // Each gets its own crossing height so the runs cannot meet.
-      const topZ = BOX_TOP_Z + boxRuns++ * 4.2;
-      const [bx, wx] = c.boxSide === "a" ? [c.endA[0], c.endB[0]] : [c.endB[0], c.endA[0]];
-      const [bz, wz] = c.boxSide === "a" ? [c.endA[2], c.endB[2]] : [c.endB[2], c.endA[2]];
-      const half = [
-        [bx, BOX_OUT_Y, bz],
-        [bx, BOX_OUT_Y, topZ],
-        [bx, lane, topZ],
-        [wx, lane, topZ],
-        [wx, lane, wz],
-      ];
-      c.route = c.boxSide === "a"
-        ? [c.endA, ...half, c.endB]
-        : [c.endA, ...[...half].reverse(), c.endB];
+    c.route = [c.endA, ...c.span.map(([x, z]) => [x, lane, z]), c.endB];
+  }
+
+  // --- circuit traces for silicon board look -------------------------------------
+  // Generate PCB-style traces connecting stations within each bay
+  const traces = [];
+  for (const bay of bays) {
+    const sts = bay.stations;
+    if (sts.length < 2) continue;
+    // Intra-bay traces: connect adjacent stations in a row
+    for (let r = 0; r < bay.rows; r++) {
+      const rowSts = sts.filter(s => s.row === r).sort((a, b) => a.col - b.col);
+      for (let i = 0; i < rowSts.length - 1; i++) {
+        const a = rowSts[i];
+        const b = rowSts[i + 1];
+        traces.push({
+          type: 'intra-row',
+          from: { x: a.cx, z: a.zc },
+          to: { x: b.cx, z: b.zc },
+          bay: bay.zone.id,
+        });
+      }
+    }
+    // Vertical traces: connect stations across rows
+    for (let c = 0; c < bay.cols; c++) {
+      const colSts = sts.filter(s => s.col === c).sort((a, b) => a.row - b.row);
+      for (let i = 0; i < colSts.length - 1; i++) {
+        const a = colSts[i];
+        const b = colSts[i + 1];
+        traces.push({
+          type: 'vertical',
+          from: { x: a.cx, z: a.zc },
+          to: { x: b.cx, z: b.zc },
+          bay: bay.zone.id,
+        });
+      }
     }
   }
 
@@ -253,8 +235,6 @@ export function buildWorld(data) {
   }
   const edges = conns.map((c) => ({ idx: c.idx, a: c.a, b: c.b }));
 
-  // health comes from the same data.json the page polls: a lamp burns only
-  // while its service answers.
   const health = data.health || {};
   for (const st of stations) {
     const h = health[st.svc.id];
@@ -266,9 +246,10 @@ export function buildWorld(data) {
   return {
     data,
     bays,
-    box,
+    box: null,  // no desk box
     stations,
     conns,
+    traces,     // circuit traces for silicon board
     nodes,
     edges,
     nodeOf,
@@ -283,24 +264,15 @@ export function buildWorld(data) {
   };
 }
 
-// Sample a hanging cord in the wall plane: long first and last gaps (so the
-// bend at each plug has room for a soft fillet) and close spacing in between.
 function hang(xA, xB, zA, zB, sag, swing = 0, steps = 240, lead = 13, mid = 4) {
   const at = (t) => {
-    // flat-topped sag: the cord drops quickly off each plug, hangs level, and
-    // climbs steeply into the far jack
     const s = 1 - Math.abs(2 * t - 1) ** 5;
-    // the loop swings one way on the way down and the other on the way up, so
-    // the cord keeps its speed through the bottom of the sag
     const loop = swing * Math.sin(2 * Math.PI * t);
     return [xA + (xB - xA) * t + loop, zA + (zB - zA) * t + (sag - zA - (zB - zA) * t) * s];
   };
   return resample(at, steps, lead, mid);
 }
 
-// Cord between two close jacks: a circular arc bulging away from the column, so
-// the up and down legs stay apart and the cord keeps its speed right through the
-// bottom of the loop.
 function arcSpan(xA, xB, zA, zB, bulge, steps = 240, lead = 13, mid = 4) {
   const dx = xB - xA;
   const dz = zB - zA;
@@ -309,7 +281,7 @@ function arcSpan(xA, xB, zA, zB, bulge, steps = 240, lead = 13, mid = 4) {
   let nx = -dz / chord;
   let nz = dx / chord;
   if (nz > 0) { nx = -nx; nz = -nz; }
-  if (nz > -0.2) { nx = -1; nz = 0; }          // near-vertical pair: bulge left
+  if (nz > -0.2) { nx = -1; nz = 0; }
   const R = (chord * chord) / (8 * bulge) + bulge / 2;
   const cx = m[0] - nx * (R - bulge);
   const cz = m[1] - nz * (R - bulge);
@@ -326,8 +298,6 @@ function arcSpan(xA, xB, zA, zB, bulge, steps = 240, lead = 13, mid = 4) {
   return resample(at, steps, lead, mid);
 }
 
-// Dense arc-length resample with long first/last gaps (room for the plug bends)
-// and close spacing in between.
 function resample(at, steps, lead, mid) {
   const dense = [];
   for (let i = 0; i <= steps; i++) dense.push(at(i / steps));
@@ -349,7 +319,6 @@ function resample(at, steps, lead, mid) {
   return out;
 }
 
-// Is the [x,z] polyline within `d` of the point (px,pz)?
 function spanNear(span, px, pz, d) {
   for (let i = 1; i < span.length; i++) {
     const [x0, z0] = span[i - 1];

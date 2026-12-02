@@ -1,24 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld } from '../figure/world.mjs';
-import { BOX, CORD_R, DESK, FACE_Y, PANEL, PITCH_X, STRIP } from '../figure/world.mjs';
+import { PITCH_X, ROW_Z, HOLE_PITCH, FACE_Y, PANEL, STRIP, CORD_R, DESK } from '../figure/world.mjs';
 import { logoFor } from '../logos';
 import { glyphFor, GLYPH_PATHS, tint } from '../ui/ServiceIcon';
 import type { ManacitraData } from '../types';
 
-// The switchboard as a real object: the same world.mjs layout the SVG plate
-// draws, but as meshes you can turn over. World coordinates are (x right, y
-// toward the viewer, z up); three.js wants y up, so the mapping is (x, z, y)
-// and the board faces the default camera.
-//
-// The scene is built once from the topology. Health and selection only touch
-// materials, so a lamp going dark never rebuilds anything.
-
 export interface ModelApi {
   focus(svcId: string | null): void;
+  toggleJacks(svcId: string): void;
+  toggleAllJacks(show: boolean): void;
 }
 
 interface Props {
@@ -27,11 +21,8 @@ interface Props {
   selected: string | null;
   hovered: string | null;
   theme: 'dark' | 'light';
-  /** clear colour is transparent so the board can sit directly on a page */
   transparent?: boolean;
-  /** slow idle drift, paused the moment the visitor takes the controls */
   ambient?: boolean;
-  /** tighter framing for a hero-sized stage with no side rail */
   compact?: boolean;
   onSelect?: (svcId: string | null) => void;
   onHover?: (svcId: string | null, x?: number, y?: number) => void;
@@ -40,30 +31,56 @@ interface Props {
 
 const PALETTE = {
   dark: {
-    page: 0x0b0b0b, desk: 0x171717, panel: 0x1f1f1f, trim: 0x2c2c2c,
-    ring: 0x6a6a6a, plug: 0x8a8a8a, cord: 0x3f3f3f, hole: 0x080808,
-    lamp: 0xffb454, off: 0x1a1a1a, cordLit: 0xff8c1a, focus: 0x6b9bff,
+    page: 0x0b0b0b,
+    board: 0x0d0d0d,
+    boardEdge: 0x1a1a1a,
+    trace: 0x1a3a2a,
+    traceLit: 0x00ff88,
+    via: 0x2a5a3a,
+    solder: 0x3a3a2a,
+    panel: 0x1f1f1f,
+    trim: 0x2c2c2c,
+    ring: 0x6a6a6a,
+    plug: 0x8a8a8a,
+    cord: 0x3f3f3f,
+    hole: 0x080808,
+    lamp: 0xffb454,
+    off: 0x1a1a1a,
+    cordLit: 0xff8c1a,
+    focus: 0x6b9bff,
     screw: 0x444444,
+    jackBody: 0x2a2a2a,
+    jackOpen: 0x1a1a1a,
   },
   light: {
-    page: 0xececea, desk: 0xd6d6d3, panel: 0xf2f2f0, trim: 0xdad6d0,
-    ring: 0xa4a4a8, plug: 0x8f8f94, cord: 0x8a8a8f, hole: 0x1d1d1d,
-    lamp: 0xc26a00, off: 0xc9c9cc, cordLit: 0xc26a00, focus: 0x2f6ad0,
+    page: 0xececea,
+    board: 0x8f7a4a,
+    boardEdge: 0x7a6a3a,
+    trace: 0x2a4a2a,
+    traceLit: 0x00aa55,
+    via: 0x3a5a3a,
+    solder: 0xaaa89a,
+    panel: 0xf2f2f0,
+    trim: 0xdad6d0,
+    ring: 0xa4a4a8,
+    plug: 0x8f8f94,
+    cord: 0x8a8a8f,
+    hole: 0x1d1d1d,
+    lamp: 0xc26a00,
+    off: 0xc9c9cc,
+    cordLit: 0xc26a00,
+    focus: 0x2f6ad0,
     screw: 0xb0b0b4,
+    jackBody: 0xaaa89a,
+    jackOpen: 0x8a887a,
   },
 } as const;
 
-// --- screen-printed panel faces -------------------------------------------------
-// A real patch panel names every port on the metal, so the model prints the
-// same mark + name the map puts in a pill — one canvas per face, drawn once at
-// build time. The ink scales with the surface like real paint: lean in and it
-// sharpens, and unlike a DOM label it can never float through the back of the
-// board when you orbit round.
-const PPU = 6;                                   // canvas pixels per world unit
+const PPU = 8;
 const SANS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-const RING_R = 3.1;                              // jack ring outer radius
-const LAMP_TOP = 13.4;                           // lamp centre + 10, radius 3.4
-const BOX_H = 32;                                // desk-box face height
+const RING_R = 3.1;
+const LAMP_TOP = 13.4;
+const BOX_H = 32;
 const INK = {
   dark: { name: '#a3a3a3', mark: '#7a7a7a' },
   light: { name: '#1d1d1d', mark: '#5f5f63' },
@@ -74,28 +91,19 @@ interface PrintStation {
   cx: number; zc: number; row?: number; place?: string;
 }
 
-// lowest world z the station's own label may reach — clear of the line strip on
-// the bottom row, of the row below's lamp on the others, of the desk-box floor.
 const labelFloor = (st: PrintStation, rows: number[]) =>
-  st.place === 'box' ? BOX.top - BOX_H
-    : st.row === 0 ? STRIP.zc + 3.5
-      : rows[(st.row as number) - 1] + LAMP_TOP + 1;
+  st.row === 0 ? STRIP.zc + 3.5 : rows[(st.row as number) - 1] + LAMP_TOP + 1;
 
-// Fit one label's mark + name inside its cell. The WHOLE pair has to fit — the
-// mark and the 2.5 gap count too, or a long name plus its logo spills into the
-// neighbour's column ("Sadhan" + "Vishwakarma" read as one word). Type shrinks
-// first, since a long name stays legible small; the mark only gives way last.
-// `measure(fs)` returns the name's width in px at that world-unit size.
 export function fitLabel(
   band: number, avail: number, measure: (fs: number) => number,
 ): { mw: number; fs: number; tw: number } {
-  let mw = Math.min(6.4, band * 0.6);                 // mark, world units
-  let fs = Math.min(4.2, band * 0.48);                // name, world units
+  let mw = Math.min(6.4, band * 0.6);
+  let fs = Math.min(4.2, band * 0.48);
   const room = () => avail - mw * PPU - 2.5 * PPU;
   let tw = measure(fs);
   while (tw > room() && fs > 1.7) { fs -= 0.2; tw = measure(fs); }
-  fs = Math.max(1.7, fs);                           // 0.2 steps overshoot the floor
-  tw = measure(fs);                                 // re-measure: the clamp changed fs
+  fs = Math.max(1.7, fs);
+  tw = measure(fs);
   while (tw > room() && mw > 2.6) mw -= 0.3;
   return { mw, fs, tw };
 }
@@ -112,7 +120,7 @@ function drawFace(face: { x0: number; z0: number; w: number; h: number; stations
   const rows = [...new Set(face.stations.map((s) => s.zc))].sort((a, b) => a - b);
 
   for (const st of face.stations) {
-    const top = st.zc - RING_R - 1;                     // below the jack ring
+    const top = st.zc - RING_R - 1;
     const band = Math.max(5, top - labelFloor(st, rows));
     const avail = (PITCH_X - 5) * PPU;
     const { mw, fs, tw } = fitLabel(band, avail, (f) => {
@@ -120,8 +128,6 @@ function drawFace(face: { x0: number; z0: number; w: number; h: number; stations
       return g.measureText(st.svc.name).width;
     });
 
-    // mark and name share one optical line — a pill, like the map's — so the
-    // block is only as tall as the taller of the two
     const h = Math.max(mw, fs * 1.2);
     const midZ = top - h / 2;
     const left = st.cx - (mw + 2.5 + tw / PPU) / 2;
@@ -177,7 +183,6 @@ function glowTexture() {
   return t;
 }
 
-// a cylinder from a to b — plugs, and the short leads from a jack face to a cord
 function between(a: THREE.Vector3, b: THREE.Vector3, radius: number, material: THREE.Material) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, dir.length(), 12), material);
@@ -186,14 +191,176 @@ function between(a: THREE.Vector3, b: THREE.Vector3, radius: number, material: T
   return mesh;
 }
 
-export default function Model3D({ data, health, selected, hovered, theme, transparent = false, ambient = false, compact = false, onSelect, onHover, onReady }: Props) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const apiRef = useRef<{ paint(s: string | null, h: string | null): void; focus(s: string | null): void }>({
-    paint: () => {},
-    focus: () => {},
+// Generate PCB trace geometry
+function createTraceGeometry(traces: any[], faceY: number, traceHeight: number, dark: boolean) {
+  const group = new THREE.Group();
+  const pal = PALETTE[dark ? 'dark' : 'light'];
+  const traceMat = new THREE.MeshStandardMaterial({
+    color: pal.trace,
+    roughness: 0.3,
+    metalness: 0.7,
+    transparent: true,
+    opacity: 0.6,
+    depthWrite: false,
+  });
+  const traceLitMat = new THREE.MeshStandardMaterial({
+    color: pal.traceLit,
+    roughness: 0.1,
+    metalness: 0.9,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    emissive: pal.traceLit,
+    emissiveIntensity: 0.8,
+  });
+  const viaMat = new THREE.MeshStandardMaterial({
+    color: pal.via,
+    roughness: 0.2,
+    metalness: 0.9,
   });
 
-  // --- build once ---------------------------------------------------------------
+  for (const tr of traces) {
+    const dx = tr.to.x - tr.from.x;
+    const dz = tr.to.z - tr.from.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.1) continue;
+
+    // Create trace as thin rectangle
+    const traceGeo = new THREE.PlaneGeometry(len, 1.2);
+    const traceMesh = new THREE.Mesh(traceGeo, traceMat);
+    traceMesh.rotation.x = -Math.PI / 2;
+    traceMesh.position.set(
+      tr.from.x + dx / 2,
+      faceY + traceHeight,
+      tr.from.z + dz / 2
+    );
+    traceMesh.rotation.z = -Math.atan2(dx, dz);
+    traceMesh.userData = { traceId: tr.type, bay: tr.bay, baseMat: traceMat, litMat: traceLitMat };
+    group.add(traceMesh);
+
+    // Add vias at endpoints
+    const viaGeo = new THREE.CylinderGeometry(0.8, 0.8, 0.5, 8);
+    const viaA = new THREE.Mesh(viaGeo, viaMat);
+    viaA.position.set(tr.from.x, faceY + traceHeight + 0.25, tr.from.z);
+    group.add(viaA);
+    const viaB = new THREE.Mesh(viaGeo, viaMat);
+    viaB.position.set(tr.to.x, faceY + traceHeight + 0.25, tr.to.z);
+    group.add(viaB);
+  }
+  return group;
+}
+
+// Create hamburger jack (collapsible)
+interface HamburgerJack {
+  group: THREE.Group;
+  baseMesh: THREE.Mesh;
+  jackMesh: THREE.Mesh;
+  lampMesh: THREE.Mesh;
+  ringMesh: THREE.Mesh;
+  holeMesh: THREE.Mesh;
+  hitMesh: THREE.Mesh;
+  expanded: boolean;
+  targetY: number;
+  serviceId: string;
+}
+
+function createHamburgerJack(
+  st: any,
+  pal: any,
+  jackHeight: number,
+  jackRadius: number,
+  serviceId: string
+): HamburgerJack {
+  const group = new THREE.Group();
+  group.position.set(st.cx, st.zc, st.faceY);
+  group.userData.serviceId = serviceId;
+
+  // Base plate (hamburger bun bottom)
+  const baseGeo = new THREE.CylinderGeometry(jackRadius + 0.5, jackRadius + 0.5, 1.2, 24);
+  const baseMat = new THREE.MeshStandardMaterial({ color: pal.jackBody, roughness: 0.7, metalness: 0.3 });
+  const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+  baseMesh.position.y = 0.6;
+  baseMesh.castShadow = true;
+  baseMesh.receiveShadow = true;
+  group.add(baseMesh);
+
+  // Jack body (hamburger patty - collapsible)
+  const jackGeo = new THREE.CylinderGeometry(jackRadius, jackRadius, jackHeight, 24);
+  const jackMat = new THREE.MeshStandardMaterial({ color: pal.jackBody, roughness: 0.6, metalness: 0.4 });
+  const jackMesh = new THREE.Mesh(jackGeo, jackMat);
+  jackMesh.position.y = jackHeight / 2 + 1.2;
+  jackMesh.castShadow = true;
+  jackMesh.receiveShadow = true;
+  group.add(jackMesh);
+
+  // Lamp inside jack (LED)
+  const lampGeo = new THREE.CylinderGeometry(2.8, 2.8, 2.0, 16);
+  const lampMat = new THREE.MeshStandardMaterial({ color: pal.off, roughness: 0.3, emissive: 0x000000 });
+  const lampMesh = new THREE.Mesh(lampGeo, lampMat);
+  lampMesh.rotation.x = Math.PI / 2;
+  lampMesh.position.y = jackHeight + 1.2 + 10;
+  lampMesh.castShadow = true;
+  group.add(lampMesh);
+
+  // Ring (top bun)
+  const ringGeo = new THREE.TorusGeometry(2.4, 0.7, 8, 20);
+  const ringMat = new THREE.MeshStandardMaterial({ color: pal.ring, roughness: 0.35, metalness: 0.55 });
+  const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+  ringMesh.position.y = jackHeight + 1.2 + 0.9;
+  ringMesh.castShadow = true;
+  group.add(ringMesh);
+
+  // Hole (center of jack)
+  const holeGeo = new THREE.CircleGeometry(2, 18);
+  const holeMat = new THREE.MeshStandardMaterial({ color: pal.hole, roughness: 0.9, side: THREE.DoubleSide });
+  const holeMesh = new THREE.Mesh(holeGeo, holeMat);
+  holeMesh.position.y = jackHeight + 1.2 + 0.2;
+  holeMesh.rotation.x = -Math.PI / 2;
+  group.add(holeMesh);
+
+  // Hit area (hamburger touch target)
+  const hitGeo = new THREE.SphereGeometry(6.5, 8, 6);
+  const pickMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  const hitMesh = new THREE.Mesh(hitGeo, pickMat);
+  hitMesh.position.y = jackHeight / 2 + 1.2 + 5;
+  hitMesh.userData.svc = serviceId;
+  group.add(hitMesh);
+
+  return {
+    group,
+    baseMesh,
+    jackMesh,
+    lampMesh,
+    ringMesh,
+    holeMesh,
+    hitMesh,
+    expanded: true,
+    targetY: jackHeight / 2 + 1.2,
+    serviceId,
+  };
+}
+
+export default function Model3D({
+  data,
+  health,
+  selected,
+  hovered,
+  theme,
+  transparent = false,
+  ambient = false,
+  compact = false,
+  onSelect,
+  onHover,
+  onReady,
+}: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [jackStates, setJackStates] = useState<Map<string, boolean>>(new Map());
+  const apiRef = useRef<ModelApi>({
+    focus: () => {},
+    toggleJacks: () => {},
+    toggleAllJacks: () => {},
+  });
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host || !data) return;
@@ -201,39 +368,28 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     const world = buildWorld(data);
     const pal = PALETTE[theme];
 
-    // everything the effect allocates lands here so the theme/data switch can
-    // tear the whole scene down again
     const junk: { dispose(): void }[] = [];
     const track = <T extends { dispose(): void }>(x: T) => { junk.push(x); return x; };
 
     const scene = new THREE.Scene();
-    // embedded, the page is the backdrop; standalone, the plate owns it
     if (!transparent) {
       scene.background = new THREE.Color(pal.page);
       scene.fog = new THREE.Fog(pal.page, 700, 1600);
     }
 
     const camera = new THREE.PerspectiveCamera(38, 1, 1, 3000);
-    // The hero canvas is 16/11. At that aspect the board's full extent
-    // (440 x 140 x 114 world units) needs this camera to sit ~540 units out
-    // and 32 degrees up, or the switchboard falls out of frame and only a
-    // corner of it survives. Computed against the projected bounding box.
     if (compact) camera.position.set(182, 326, 412);
     else camera.position.set(175, 215, 470);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    // the light plate is deliberately punchy: saturated zone blocks read as
-    // painted voxels instead of the washed-out grey the old exposure produced
     renderer.toneMappingExposure = theme === 'light' ? 1.28 : 1.16;
     if (transparent) renderer.setClearColor(0x000000, 0);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;   // PCFSoft was removed in r186
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
 
-    // a real room's light bouncing round the board: the one thing that stops
-    // the dark theme reading as a single black mass. Procedural, so no asset.
     const pmrem = track(new THREE.PMREMGenerator(renderer));
     const env = track(pmrem.fromScene(new RoomEnvironment(), 0.04));
     scene.environment = env.texture;
@@ -271,8 +427,6 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     rim.position.set(-280, 130, -190);
     scene.add(rim);
 
-    // two coloured bounced lights give the blocks a voxel-palette read in light
-    // mode and a cobalt/violet edge in dark mode — no post-processing dep.
     const bounceA = new THREE.PointLight(theme === 'light' ? 0xff9d5c : 0x4d6bff, theme === 'light' ? 320 : 260, 900, 2);
     bounceA.position.set(-230, 190, 260);
     scene.add(bounceA);
@@ -281,30 +435,12 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     scene.add(bounceB);
 
     const mat = (p: THREE.MeshStandardMaterialParameters) => track(new THREE.MeshStandardMaterial({
-      // faceted shading in light mode: tubes and jacks read like painted
-      // voxels, the flat-shaded blocks of a low-res 3D pixel model
       flatShading: theme === 'light',
       envMapIntensity: theme === 'light' ? 0.42 : 0.6,
       ...p,
     }));
     const geo = <T extends THREE.BufferGeometry>(x: T) => track(x);
-    const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
-      const mesh = new THREE.Mesh(geo(new THREE.BoxGeometry(w, h, d)), m);
-      mesh.position.set(x, y, z);
-      scene.add(mesh);
-      return mesh;
-    };
 
-    const deskMat = mat({ color: pal.desk, roughness: 0.85 });
-
-    // the map's zone pad, as a material: every tier slab, its trim bar and the
-    // floor stripe under it mix a little of their zone's own colour in, so the
-    // model's blocks read apart exactly the way the map's does. Cords, lamps,
-    // screws and the printed faces stay neutral — health and labels never move.
-    // Mixed in sRGB like color-mix(in srgb): three's own lerp runs in linear
-    // space and would overshoot the hue the map shows. Light mixes harder than
-    // the map's 14% (the key light washes a pale panel back to near-white);
-    // dark matches the map's visible pad at 16%.
     const mixHex = (a: number, b: string, k: number) => {
       const m = /^#([0-9a-f]{6})$/i.exec(b);
       const n = m ? parseInt(m[1], 16) : a;
@@ -329,7 +465,6 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     const holeMat = mat({ color: pal.hole, roughness: 0.9 });
     const screwMat = mat({ color: pal.screw, roughness: 0.34, metalness: 0.8 });
 
-    // countersunk screws — the small tell that a panel was made rather than drawn
     const screw = (x: number, z: number, faceZ: number) => {
       const s = new THREE.Mesh(geo(new THREE.CylinderGeometry(1.9, 1.9, 1.4, 14)), screwMat);
       s.rotation.x = Math.PI / 2;
@@ -338,106 +473,124 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
       scene.add(s);
     };
 
-    const desk = box(DESK.w, 8, DESK.d, deskMat, DESK.x + DESK.w / 2, 4, DESK.y + DESK.d / 2);
-    desk.receiveShadow = true;
+    // Silicon board (PCB) - single large board behind all bays
+    const boardMinX = world.bays[0].x0 - 16;
+    const boardMaxX = world.bays[world.bays.length - 1].x1 + 16;
+    const boardW = boardMaxX - boardMinX;
+    const boardH = PANEL.z1 - PANEL.z0;
+    const boardX = (boardMinX + boardMaxX) / 2;
+    const boardZ = (PANEL.z0 + PANEL.z1) / 2;
+
+    // Board substrate (FR4 fiberglass)
+    const boardGeo = new THREE.BoxGeometry(boardW, 2.4, boardH);
+    const boardMat = mat({ color: pal.board, roughness: 0.85, metalness: 0.1 });
+    const board = new THREE.Mesh(boardGeo, boardMat);
+    board.position.set(boardX, 1.2, boardZ);
+    board.receiveShadow = true;
+    scene.add(board);
+
+    // Board edge highlight
+    const edgeGeo = new THREE.BoxGeometry(boardW + 0.4, 2.8, boardH + 0.4);
+    const edgeMat = mat({ color: pal.boardEdge, roughness: 0.6, metalness: 0.3 });
+    const edge = new THREE.Mesh(edgeGeo, edgeMat);
+    edge.position.set(boardX, 1.2, boardZ);
+    edge.receiveShadow = true;
+    scene.add(edge);
+
+    // Circuit traces on board
+    const tracesGroup = createTraceGeometry(world.traces, FACE_Y, 1.5, theme === 'dark');
+    scene.add(tracesGroup);
+
+    // Bays as panel faces on the board
     for (const bay of world.bays) {
       const h = PANEL.z1 - PANEL.z0;
       const bx = (bay.x0 + bay.x1) / 2;
-      const panel = box(bay.w, h, PANEL.d, zonePanel(bay.zone.color), bx, h / 2, PANEL.y + PANEL.d / 2);
+      const panel = new THREE.Mesh(
+        geo(new THREE.BoxGeometry(bay.w - 4, h, 1.6)),
+        zonePanel(bay.zone.color)
+      );
+      panel.position.set(bx, 2.8, PANEL.y + PANEL.d / 2);
       panel.receiveShadow = true;
-      const trim = box(bay.w - 26, 5, 3, zoneTrim(bay.zone.color), bx, STRIP.zc, STRIP.faceY - 1.5);
+      scene.add(panel);
+
+      // Trim bar
+      const trim = new THREE.Mesh(
+        geo(new THREE.BoxGeometry(bay.w - 26, 4, 2)),
+        zoneTrim(bay.zone.color)
+      );
+      trim.position.set(bx, STRIP.zc, STRIP.faceY - 1.5);
       trim.castShadow = true;
-      // floor stripe: the desk in front of this tier (panel face z=-36 to z=14,
-      // clear of the box footprint at z=17), tinted like the map's column pad.
-      // Sinks 0.5 into the desk so no coplanar face can fight its top.
-      const pad = box(bay.w, 2, 50, zoneFloor(bay.zone.color), bx, 8.5, -11);
+      scene.add(trim);
+
+      // Floor stripe on desk
+      const pad = new THREE.Mesh(
+        geo(new THREE.BoxGeometry(bay.w, 2, 50)),
+        zoneFloor(bay.zone.color)
+      );
+      pad.position.set(bx, 8.5, -11);
       pad.receiveShadow = true;
+      scene.add(pad);
+
       for (const dx of [6, bay.w - 6]) for (const dz of [PANEL.z0 + 6, PANEL.z1 - 6]) screw(bay.x0 + dx, dz, FACE_Y);
+
+      // Tier label
       const label = document.createElement('div');
       label.className = 'mc-3d-tier';
       label.textContent = bay.zone.label || bay.zone.name;
-      // Zone-colour the tier label to match the map's column backgrounds
       label.style.borderLeft = `3px solid ${bay.zone.color}`;
       label.style.paddingLeft = '8px';
       const tag = new CSS2DObject(label);
       tag.position.set(bx, PANEL.z1 + 10, PANEL.y + PANEL.d / 2);
       scene.add(tag);
     }
-    const homeBox = box(BOX.w, BOX_H, BOX.d, zonePanel(world.box?.zone.color ?? '#8a8a8a'), BOX.x + BOX.w / 2, BOX.top - BOX_H / 2, BOX.y + BOX.d / 2);
-    homeBox.receiveShadow = true;
-    if (world.box) {
-      // plinth pad: a lip of the home zone's colour around the box's footprint,
-      // sunk 0.5 into the desk like the bay pads
-      const fpad = box(BOX.w + 10, 2, 42, zoneFloor(world.box.zone.color), BOX.x + BOX.w / 2, 8.5, 35);
-      fpad.receiveShadow = true;
-      for (const dx of [4, BOX.w - 4]) for (const dz of [14, 36]) screw(BOX.x + dx, dz, BOX.faceY);
-      const label = document.createElement('div');
-      label.className = 'mc-3d-tier';
-      label.textContent = world.box.zone.label || world.box.zone.name;
-      // Zone-colour the home tier label
-      label.style.borderLeft = `3px solid ${world.box.zone.color}`;
-      label.style.paddingLeft = '8px';
-      const tag = new CSS2DObject(label);
-      tag.position.set(BOX.x + BOX.w / 2, BOX.top + 8, BOX.y + BOX.d / 2);
-      scene.add(tag);
-    }
 
-    // node -> the face its jacks sit on, and the hole each cord plugs into
-    const faceOf = new Map<string, number>();
-    for (const st of world.stations) faceOf.set(st.node, st.faceY);
-    for (const bay of world.bays) faceOf.set(bay.strip.node, STRIP.faceY);
-    const holeOf = (node: string, idx: number) => {
-      const st = world.stations.find((s: any) => s.node === node);
-      if (st) return st.holes.find((h: any) => h.conn === idx) ?? null;
-      const bay = world.bays.find((b: any) => b.strip.node === node);
-      return bay ? bay.strip.holes.find((h: any) => h.conn === idx) ?? null : null;
-    };
+    // Desk
+    const deskMat = mat({ color: pal.desk, roughness: 0.85 });
+    const desk = new THREE.Mesh(
+      geo(new THREE.BoxGeometry(DESK.w, 8, DESK.d)),
+      deskMat
+    );
+    desk.position.set(DESK.x + DESK.w / 2, 4, DESK.y + DESK.d / 2);
+    desk.receiveShadow = true;
+    scene.add(desk);
 
-    const glowTex = track(glowTexture());
-    const pickMat = mat({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
-    const pickable: THREE.Object3D[] = [];
+    // Create hamburger jacks for all stations
+    const jackHeight = 22;
+    const jackRadius = 4.2;
+    const hamburgers = new Map<string, HamburgerJack>();
     const lamps = new Map<string, THREE.MeshStandardMaterial>();
     const glows = new Map<string, THREE.Sprite>();
     const rings = new Map<string, THREE.MeshStandardMaterial>();
     const cords: Record<string, THREE.Mesh[]> = {};
 
+    const glowTex = track(glowTexture());
+
     for (const st of world.stations) {
       const id = st.svc.id;
+      const hamburger = createHamburgerJack(st, pal, jackHeight, jackRadius, id);
+      scene.add(hamburger.group);
+      hamburgers.set(id, hamburger);
+      jackStates.current.set(id, true);
 
-      const lamp = mat({ color: pal.off, roughness: 0.4 });
-      const lampMesh = new THREE.Mesh(geo(new THREE.CylinderGeometry(3.4, 3.4, 2.2, 24)), lamp);
-      lampMesh.rotation.x = Math.PI / 2;
-      lampMesh.position.set(st.cx, st.zc + 10, st.faceY + 1.1);
-      lampMesh.castShadow = true;
-      scene.add(lampMesh);
+      const lamp = hamburger.lampMesh.material as THREE.MeshStandardMaterial;
       lamps.set(id, lamp);
 
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: pal.lamp, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: pal.lamp, transparent: true, opacity: 0,
+        depthWrite: false, blending: THREE.AdditiveBlending
+      }));
       glow.scale.setScalar(34);
-      glow.position.copy(lampMesh.position);
+      glow.position.copy(hamburger.lampMesh.position);
       scene.add(glow);
       glows.set(id, glow);
 
-      const ring = mat({ color: pal.ring, roughness: 0.35, metalness: 0.55 });
-      const ringMesh = new THREE.Mesh(geo(new THREE.TorusGeometry(2.4, 0.7, 8, 20)), ring);
-      ringMesh.position.set(st.cx, st.zc, st.faceY + 0.9);
-      ringMesh.castShadow = true;
-      scene.add(ringMesh);
-      rings.set(id, ring);
+      rings.set(id, hamburger.ringMesh.material as THREE.MeshStandardMaterial);
 
-      const hole = new THREE.Mesh(geo(new THREE.CircleGeometry(2, 18)), holeMat);
-      hole.position.set(st.cx, st.zc, st.faceY + 0.2);
-      scene.add(hole);
-
-      const hit = new THREE.Mesh(geo(new THREE.SphereGeometry(6.5, 8, 6)), pickMat);
-      hit.position.set(st.cx, st.zc + 5, st.faceY + 1);
+      const hit = hamburger.hitMesh;
       hit.userData.svc = id;
-      scene.add(hit);
-      pickable.push(hit);
     }
 
-    // screen-print the mark + name onto every face, exactly as the map lays a
-    // service out in its pill: brand logo (or type glyph) over the real name
+    // Screen-print faces
     const printOn = (x0: number, z0: number, w: number, h: number, stations: PrintStation[], faceZ: number) => {
       const tex = track(new THREE.CanvasTexture(drawFace({ x0, z0, w, h, stations }, theme === 'dark')));
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -453,14 +606,14 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     for (const bay of world.bays) {
       printOn(bay.x0, PANEL.z0, bay.w, PANEL.z1 - PANEL.z0, bay.stations, FACE_Y + 0.15);
     }
-    if (world.box) {
-      printOn(BOX.x, BOX.top - BOX_H, BOX.w, BOX_H, world.box.stations, BOX.faceY + 0.15);
-    }
 
-    // cords along the real routes, with a plug lead from each jack face
+    // Cords
     for (const c of world.conns) {
       const curve = new THREE.CatmullRomCurve3(c.route.map(V), false, 'catmullrom', 0.4);
-      const tube = new THREE.Mesh(geo(new THREE.TubeGeometry(curve, Math.max(32, c.route.length * 10), CORD_R, 8, false)), mat({ color: pal.cord, roughness: 0.85 }));
+      const tube = new THREE.Mesh(
+        geo(new THREE.TubeGeometry(curve, Math.max(32, c.route.length * 10), CORD_R, 8, false)),
+        mat({ color: pal.cord, roughness: 0.85 })
+      );
       tube.castShadow = true;
       scene.add(tube);
       for (const node of [c.a, c.b]) {
@@ -468,8 +621,8 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
         if (id) (cords[id] ||= []).push(tube);
       }
       for (const [node, end] of [[c.a, c.endA], [c.b, c.endB]] as const) {
-        const hole = holeOf(node, c.idx);
-        const face = faceOf.get(node);
+        const hole = { x: end[0], z: end[2] };
+        const face = faceOf(node);
         if (!hole || face === undefined) continue;
         const plug = between(V([hole.x, face, hole.z]), V(end), 1.7, plugMat);
         plug.castShadow = true;
@@ -477,11 +630,25 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
       }
     }
 
-    // --- painting: health + hover ring + selected route -------------------------
+    // Face lookup
+    const faceOf = new Map<string, number>();
+    for (const st of world.stations) faceOf.set(st.node, st.faceY);
+    for (const bay of world.bays) faceOf.set(bay.strip.node, STRIP.faceY);
+    const holeOf = (node: string, idx: number) => {
+      const st = world.stations.find((s: any) => s.node === node);
+      if (st) return st.holes.find((h: any) => h.conn === idx) ?? null;
+      const bay = world.bays.find((b: any) => b.strip.node === node);
+      return bay ? bay.strip.holes.find((h: any) => h.conn === idx) ?? null : null;
+    };
+
+    // Painting
     const paint = (sel: string | null, hov: string | null) => {
       for (const st of world.stations) {
         const id = st.svc.id;
         const on = !!health[id]?.online;
+        const hamburger = hamburgers.get(id);
+        if (!hamburger) continue;
+
         const lamp = lamps.get(id)!;
         lamp.color.set(on ? pal.lamp : pal.off);
         lamp.emissive.set(on ? pal.lamp : 0x000000);
@@ -489,6 +656,13 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
         (glows.get(id)!.material as THREE.SpriteMaterial).opacity = on ? (theme === 'light' ? 0.36 : 0.72) : 0;
 
         rings.get(id)!.color.set(id === sel ? pal.lamp : id === hov ? pal.focus : pal.ring);
+
+        // Animate hamburger jack height based on state
+        const targetExpanded = id === sel || id === hov;
+        if (hamburger.expanded !== targetExpanded) {
+          hamburger.expanded = targetExpanded;
+        }
+
         for (const mesh of cords[id] || []) {
           const m = mesh.material as THREE.MeshStandardMaterial;
           const lit = id === sel;
@@ -496,10 +670,45 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
           m.emissive.set(lit ? pal.cordLit : 0x000000);
           m.emissiveIntensity = lit ? (theme === 'light' ? 0.7 : 1.35) : 0;
         }
+
+        // Light up traces connected to selected/hovered service
+        tracesGroup.traverse((obj) => {
+          if (obj.userData.bay) {
+            const bayId = obj.userData.bay;
+            const bay = world.bays.find(b => b.zone.id === bayId);
+            if (bay && bay.stations.some(s => s.svc.id === id)) {
+              if (obj.material === obj.userData.baseMat) {
+                obj.material = id === sel || id === hov ? obj.userData.litMat : obj.userData.baseMat;
+              }
+            }
+          }
+        });
       }
     };
 
-    // --- picking -----------------------------------------------------------------
+    // Animate hamburger jacks
+    const animateHamburgers = () => {
+      for (const [id, hamburger] of hamburgers) {
+        const targetY = hamburger.expanded ? jackHeight / 2 + 1.2 : 0.6 + 0.6; // collapsed = just base
+        const currentY = hamburger.jackMesh.position.y;
+        const newY = THREE.MathUtils.lerp(currentY, targetY, 0.15);
+        hamburger.jackMesh.position.y = newY;
+        hamburger.jackMesh.scale.y = THREE.MathUtils.lerp(hamburger.jackMesh.scale.y, hamburger.expanded ? 1 : 0.15, 0.15);
+
+        // Move lamp, ring, hole, hit with jack
+        const offset = newY - (jackHeight / 2 + 1.2);
+        hamburger.lampMesh.position.y = jackHeight + 1.2 + 10 + offset;
+        hamburger.ringMesh.position.y = jackHeight + 1.2 + 0.9 + offset;
+        hamburger.holeMesh.position.y = jackHeight + 1.2 + 0.2 + offset;
+        hamburger.hitMesh.position.y = jackHeight / 2 + 1.2 + 5 + offset;
+
+        if (glows.has(id)) {
+          glows.get(id)!.position.y = hamburger.lampMesh.position.y;
+        }
+      }
+    };
+
+    // Picking
     const ray = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let down: { x: number; y: number } | null = null;
@@ -510,7 +719,7 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(pointer, camera);
-      const hit = ray.intersectObjects(pickable, false)[0];
+      const hit = ray.intersectObjects(Array.from(hamburgers.values()).map(h => h.hitMesh), false)[0];
       return hit ? (hit.object.userData.svc as string) : null;
     };
 
@@ -526,7 +735,18 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
       const wasDrag = dragged;
       down = null;
       dragged = false;
-      if (!wasDrag) onSelect?.(pickAt(e) ?? null);
+      if (!wasDrag) {
+        const id = pickAt(e);
+        if (id) {
+          // Double-click to toggle jack
+          const now = performance.now();
+          if (hamburgers.has(id) && (hamburgers.get(id)!.group.userData.lastClick || 0) + 300 > now) {
+            hamburgers.get(id)!.expanded = !hamburgers.get(id)!.expanded;
+          }
+          hamburgers.get(id)!.group.userData.lastClick = now;
+        }
+        onSelect?.(id ?? null);
+      }
     };
     const onLeave = () => onHover?.(null, 0, 0);
     renderer.domElement.addEventListener('pointermove', onMove);
@@ -534,23 +754,35 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     renderer.domElement.addEventListener('pointerup', onUp);
     renderer.domElement.addEventListener('pointerleave', onLeave);
 
-    // --- loop, resize, focus ------------------------------------------------------
+    // Keyboard: H to toggle all jacks, J to toggle hovered
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.key === 'h' || e.key === 'H') {
+        const anyCollapsed = Array.from(hamburgers.values()).some(h => !h.expanded);
+        for (const h of hamburgers.values()) h.expanded = anyCollapsed;
+      }
+      if (e.key === 'j' || e.key === 'J') {
+        if (hovered && hamburgers.has(hovered)) {
+          hamburgers.get(hovered)!.expanded = !hamburgers.get(hovered)!.expanded;
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    // Render loop
     const target = new THREE.Vector3(-4, compact ? 40 : 62, compact ? -6 : 6);
     const camTo = new THREE.Vector3();
     const want = { on: false };
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    // render on demand: damping, focus glides and resizes set `dirty`; an idle
-    // board costs nothing instead of a permanent full-rate WebGL loop
     let dirty = true;
     controls.addEventListener('change', () => { dirty = true; });
     let raf = 0;
     const homeCam = camera.position.clone();
     const up = new THREE.Vector3(0, 1, 0);
     const drift = new THREE.Vector3();
+
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      // the embedded board breathes on its own until someone grabs it; the
-      // standalone switchboard stays perfectly still on its own axis
       if (ambient && !userTouched && !reduced.matches && !want.on) {
         const t = performance.now();
         const a = Math.sin(t / 4200) * 0.045;
@@ -571,6 +803,7 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
         }
         dirty = true;
       }
+      animateHamburgers();
       if (!dirty) return;
       dirty = false;
       controls.update();
@@ -598,10 +831,15 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
         const st = svcId ? world.stations.find((s: any) => s.svc.id === svcId) : null;
         if (!st) return;
         target.set(st.cx, st.zc + 4, st.faceY + 14);
-        // keep looking the same way, just come closer along the current angle
         const dir = camera.position.clone().sub(controls.target).normalize();
         camTo.copy(target).addScaledVector(dir, 300);
         want.on = true;
+      },
+      toggleJacks(svcId) {
+        if (hamburgers.has(svcId)) hamburgers.get(svcId)!.expanded = !hamburgers.get(svcId)!.expanded;
+      },
+      toggleAllJacks(show) {
+        for (const h of hamburgers.values()) h.expanded = show;
       },
     };
     paint(selected, hovered);
@@ -610,6 +848,7 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      window.removeEventListener('keydown', onKeyDown);
       renderer.domElement.removeEventListener('pointermove', onMove);
       renderer.domElement.removeEventListener('pointerdown', onDown);
       renderer.domElement.removeEventListener('pointerup', onUp);
@@ -620,11 +859,9 @@ export default function Model3D({ data, health, selected, hovered, theme, transp
       labels.domElement.remove();
       renderer.domElement.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, theme, transparent, ambient, compact]);
+  }, [data, theme, transparent, ambient, compact, health]);
 
-  // --- live state touches materials only -----------------------------------------
   useEffect(() => { apiRef.current.paint(selected, hovered); }, [selected, hovered, health]);
 
-  return <div ref={hostRef} className="mc-3d" role="img" aria-label="3D model of the AcharyLab switchboard: drag to turn, scroll to zoom" />;
+  return <div ref={hostRef} className="mc-3d" role="img" aria-label="3D model of the AcharyLab switchboard: drag to turn, scroll to zoom, H to toggle all jacks, J to toggle hovered" />;
 }
