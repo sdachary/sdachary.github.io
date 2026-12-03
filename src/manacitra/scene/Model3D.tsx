@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildWorld } from '../figure/world.mjs';
-import { PITCH_X, ROW_Z, HOLE_PITCH, FACE_Y, PANEL, STRIP, CORD_R, DESK } from '../figure/world.mjs';
+import { buildWorld, DESK, FACE_Y, PITCH_X, PANEL, STRIP, CORD_R } from '../figure/world.mjs';
 import { logoFor } from '../logos';
 import { glyphFor, GLYPH_PATHS, tint } from '../ui/ServiceIcon';
 import type { ManacitraData } from '../types';
@@ -13,6 +12,7 @@ export interface ModelApi {
   focus(svcId: string | null): void;
   toggleJacks(svcId: string): void;
   toggleAllJacks(show: boolean): void;
+  paint(sel: string | null, hov: string | null): void;
 }
 
 interface Props {
@@ -24,6 +24,7 @@ interface Props {
   transparent?: boolean;
   ambient?: boolean;
   compact?: boolean;
+  lowQuality?: boolean;
   onSelect?: (svcId: string | null) => void;
   onHover?: (svcId: string | null, x?: number, y?: number) => void;
   onReady?: (api: ModelApi) => void;
@@ -32,6 +33,7 @@ interface Props {
 const PALETTE = {
   dark: {
     page: 0x0b0b0b,
+    desk: 0x171717,
     board: 0x0d0d0d,
     boardEdge: 0x1a1a1a,
     trace: 0x1a3a2a,
@@ -54,6 +56,7 @@ const PALETTE = {
   },
   light: {
     page: 0xececea,
+    desk: 0xd6d6d3,
     board: 0x8f7a4a,
     boardEdge: 0x7a6a3a,
     trace: 0x2a4a2a,
@@ -80,7 +83,6 @@ const PPU = 8;
 const SANS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const RING_R = 3.1;
 const LAMP_TOP = 13.4;
-const BOX_H = 32;
 const INK = {
   dark: { name: '#a3a3a3', mark: '#7a7a7a' },
   light: { name: '#1d1d1d', mark: '#5f5f63' },
@@ -264,63 +266,75 @@ interface HamburgerJack {
   serviceId: string;
 }
 
+type MatFn = (p: THREE.MeshStandardMaterialParameters) => THREE.Material;
+
 function createHamburgerJack(
   st: any,
   pal: any,
+  mat: MatFn,
   jackHeight: number,
   jackRadius: number,
-  serviceId: string
+  serviceId: string,
+  lowQuality: boolean
 ): HamburgerJack {
   const group = new THREE.Group();
   group.position.set(st.cx, st.zc, st.faceY);
   group.userData.serviceId = serviceId;
 
+  // Low quality: reduce segment counts
+  const seg = lowQuality ? 8 : 24;
+  const ringSeg = lowQuality ? 6 : 8;
+  const torusSeg = lowQuality ? 6 : 20;
+  const lampSeg = lowQuality ? 8 : 16;
+  const holeSeg = lowQuality ? 8 : 18;
+  const hitSeg = lowQuality ? 6 : 8;
+
   // Base plate (hamburger bun bottom)
-  const baseGeo = new THREE.CylinderGeometry(jackRadius + 0.5, jackRadius + 0.5, 1.2, 24);
-  const baseMat = new THREE.MeshStandardMaterial({ color: pal.jackBody, roughness: 0.7, metalness: 0.3 });
+  const baseGeo = new THREE.CylinderGeometry(jackRadius + 0.5, jackRadius + 0.5, 1.2, seg);
+  const baseMat = mat({ color: pal.jackBody, roughness: 0.7, metalness: 0.3 });
   const baseMesh = new THREE.Mesh(baseGeo, baseMat);
   baseMesh.position.y = 0.6;
-  baseMesh.castShadow = true;
-  baseMesh.receiveShadow = true;
+  baseMesh.castShadow = !lowQuality;
+  baseMesh.receiveShadow = !lowQuality;
   group.add(baseMesh);
 
   // Jack body (hamburger patty - collapsible)
-  const jackGeo = new THREE.CylinderGeometry(jackRadius, jackRadius, jackHeight, 24);
-  const jackMat = new THREE.MeshStandardMaterial({ color: pal.jackBody, roughness: 0.6, metalness: 0.4 });
+  const jackGeo = new THREE.CylinderGeometry(jackRadius, jackRadius, jackHeight, seg);
+  const jackMat = mat({ color: pal.jackBody, roughness: 0.6, metalness: 0.4 });
   const jackMesh = new THREE.Mesh(jackGeo, jackMat);
   jackMesh.position.y = jackHeight / 2 + 1.2;
-  jackMesh.castShadow = true;
-  jackMesh.receiveShadow = true;
+  jackMesh.castShadow = !lowQuality;
+  jackMesh.receiveShadow = !lowQuality;
   group.add(jackMesh);
 
   // Lamp inside jack (LED)
-  const lampGeo = new THREE.CylinderGeometry(2.8, 2.8, 2.0, 16);
-  const lampMat = new THREE.MeshStandardMaterial({ color: pal.off, roughness: 0.3, emissive: 0x000000 });
+  const lampGeo = new THREE.CylinderGeometry(2.8, 2.8, 2.0, lampSeg);
+  const lampMat = mat({ color: pal.off, roughness: 0.3, emissive: 0x000000 });
   const lampMesh = new THREE.Mesh(lampGeo, lampMat);
   lampMesh.rotation.x = Math.PI / 2;
   lampMesh.position.y = jackHeight + 1.2 + 10;
-  lampMesh.castShadow = true;
+  lampMesh.castShadow = !lowQuality;
   group.add(lampMesh);
 
   // Ring (top bun)
-  const ringGeo = new THREE.TorusGeometry(2.4, 0.7, 8, 20);
-  const ringMat = new THREE.MeshStandardMaterial({ color: pal.ring, roughness: 0.35, metalness: 0.55 });
+  const ringGeo = new THREE.TorusGeometry(2.4, 0.7, ringSeg, torusSeg);
+  const ringMat = mat({ color: pal.ring, roughness: 0.35, metalness: 0.55 });
   const ringMesh = new THREE.Mesh(ringGeo, ringMat);
   ringMesh.position.y = jackHeight + 1.2 + 0.9;
-  ringMesh.castShadow = true;
+  ringMesh.castShadow = !lowQuality;
   group.add(ringMesh);
 
   // Hole (center of jack)
-  const holeGeo = new THREE.CircleGeometry(2, 18);
-  const holeMat = new THREE.MeshStandardMaterial({ color: pal.hole, roughness: 0.9, side: THREE.DoubleSide });
+  const holeGeo = new THREE.CircleGeometry(2, holeSeg);
+  const holeMat = mat({ color: pal.hole, roughness: 0.9, side: THREE.DoubleSide });
   const holeMesh = new THREE.Mesh(holeGeo, holeMat);
   holeMesh.position.y = jackHeight + 1.2 + 0.2;
   holeMesh.rotation.x = -Math.PI / 2;
   group.add(holeMesh);
 
   // Hit area (hamburger touch target)
-  const hitGeo = new THREE.SphereGeometry(6.5, 8, 6);
-  const pickMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  const hitGeo = new THREE.SphereGeometry(6.5, hitSeg, hitSeg);
+  const pickMat = mat({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
   const hitMesh = new THREE.Mesh(hitGeo, pickMat);
   hitMesh.position.y = jackHeight / 2 + 1.2 + 5;
   hitMesh.userData.svc = serviceId;
@@ -349,16 +363,18 @@ export default function Model3D({
   transparent = false,
   ambient = false,
   compact = false,
+  lowQuality = false,
   onSelect,
   onHover,
   onReady,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [jackStates, setJackStates] = useState<Map<string, boolean>>(new Map());
+  const jackStates = useRef<Map<string, boolean>>(new Map());
   const apiRef = useRef<ModelApi>({
     focus: () => {},
     toggleJacks: () => {},
     toggleAllJacks: () => {},
+    paint: () => {},
   });
 
   useEffect(() => {
@@ -381,18 +397,28 @@ export default function Model3D({
     if (compact) camera.position.set(182, 326, 412);
     else camera.position.set(175, 215, 470);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // Low quality: disable antialias, reduce pixel ratio, simpler tone mapping
+    const renderer = new THREE.WebGLRenderer({ 
+      antialias: !lowQuality, 
+      alpha: transparent,
+      powerPreference: lowQuality ? 'low-power' : 'high-performance'
+    });
+    renderer.setPixelRatio(lowQuality ? 1 : Math.min(devicePixelRatio, 1.5));
+    renderer.toneMapping = lowQuality ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = theme === 'light' ? 1.28 : 1.16;
     if (transparent) renderer.setClearColor(0x000000, 0);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    
+    // Shadows: disable in low quality, reduce map size in normal
+    renderer.shadowMap.enabled = !lowQuality;
+    renderer.shadowMap.type = lowQuality ? THREE.BasicShadowMap : THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
 
-    const pmrem = track(new THREE.PMREMGenerator(renderer));
-    const env = track(pmrem.fromScene(new RoomEnvironment(), 0.04));
-    scene.environment = env.texture;
+    // Low quality: skip PMREM/environment map (expensive)
+    if (!lowQuality) {
+      const pmrem = track(new THREE.PMREMGenerator(renderer));
+      const env = track(pmrem.fromScene(new RoomEnvironment(), 0.04));
+      scene.environment = env.texture;
+    }
 
     const labels = new CSS2DRenderer();
     labels.domElement.className = 'mc-3d-labels';
@@ -409,36 +435,54 @@ export default function Model3D({
     controls.maxPolarAngle = Math.PI * 0.88;
     controls.target.set(-4, compact ? 40 : 62, compact ? -6 : 6);
 
-    scene.add(new THREE.AmbientLight(0xffffff, theme === 'light' ? 0.62 : 0.44));
-    const key = new THREE.DirectionalLight(0xffffff, theme === 'light' ? 1.5 : 1.6);
-    key.position.set(190, 260, 230);
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    key.shadow.camera.near = 40;
-    key.shadow.camera.far = 1400;
-    key.shadow.camera.left = -340;
-    key.shadow.camera.right = 340;
-    key.shadow.camera.top = 340;
-    key.shadow.camera.bottom = -340;
-    key.shadow.bias = -0.0006;
-    key.shadow.normalBias = 1.2;
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(theme === 'light' ? 0xc4b5ff : 0x9aaeff, theme === 'light' ? 0.7 : 1.05);
-    rim.position.set(-280, 130, -190);
-    scene.add(rim);
+    // Low quality: simpler lighting, no shadows
+    scene.add(new THREE.AmbientLight(0xffffff, lowQuality ? 0.8 : (theme === 'light' ? 0.62 : 0.44)));
 
-    const bounceA = new THREE.PointLight(theme === 'light' ? 0xff9d5c : 0x4d6bff, theme === 'light' ? 320 : 260, 900, 2);
-    bounceA.position.set(-230, 190, 260);
-    scene.add(bounceA);
-    const bounceB = new THREE.PointLight(theme === 'light' ? 0x3ec6d8 : 0xa855f7, theme === 'light' ? 280 : 220, 900, 2);
-    bounceB.position.set(240, 150, -120);
-    scene.add(bounceB);
+    if (!lowQuality) {
+      const key = new THREE.DirectionalLight(0xffffff, theme === 'light' ? 1.5 : 1.6);
+      key.position.set(190, 260, 230);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024); // Reduced from 2048
+      key.shadow.camera.near = 40;
+      key.shadow.camera.far = 1400;
+      key.shadow.camera.left = -340;
+      key.shadow.camera.right = 340;
+      key.shadow.camera.top = 340;
+      key.shadow.camera.bottom = -340;
+      key.shadow.bias = -0.0006;
+      key.shadow.normalBias = 1.2;
+      scene.add(key);
 
-    const mat = (p: THREE.MeshStandardMaterialParameters) => track(new THREE.MeshStandardMaterial({
-      flatShading: theme === 'light',
-      envMapIntensity: theme === 'light' ? 0.42 : 0.6,
-      ...p,
-    }));
+      const rim = new THREE.DirectionalLight(theme === 'light' ? 0xc4b5ff : 0x9aaeff, theme === 'light' ? 0.7 : 1.05);
+      rim.position.set(-280, 130, -190);
+      scene.add(rim);
+
+      const bounceA = new THREE.PointLight(theme === 'light' ? 0xff9d5c : 0x4d6bff, theme === 'light' ? 320 : 260, 900, 2);
+      bounceA.position.set(-230, 190, 260);
+      scene.add(bounceA);
+      const bounceB = new THREE.PointLight(theme === 'light' ? 0x3ec6d8 : 0xa855f7, theme === 'light' ? 280 : 220, 900, 2);
+      bounceB.position.set(240, 150, -120);
+      scene.add(bounceB);
+    } else {
+      // Low quality: single directional light, no shadows
+      const key = new THREE.DirectionalLight(0xffffff, 1.2);
+      key.position.set(190, 260, 230);
+      scene.add(key);
+    }
+
+    // Low quality: use MeshBasicMaterial (no lighting calculations) or simpler standard material
+    const mat = (p: THREE.MeshStandardMaterialParameters) => {
+      if (lowQuality) {
+        // Only pass basic-material properties; standard-only keys would warn.
+        const { color, map, transparent, opacity, depthWrite, side } = p;
+        return track(new THREE.MeshBasicMaterial({ color, map, transparent, opacity, depthWrite: depthWrite !== false, side }));
+      }
+      return track(new THREE.MeshStandardMaterial({
+        flatShading: theme === 'light',
+        envMapIntensity: theme === 'light' ? 0.42 : 0.6,
+        ...p,
+      }));
+    };
     const geo = <T extends THREE.BufferGeometry>(x: T) => track(x);
 
     const mixHex = (a: number, b: string, k: number) => {
@@ -462,14 +506,14 @@ export default function Model3D({
       roughness: 0.82,
     });
     const plugMat = mat({ color: pal.plug, roughness: 0.4, metalness: 0.4 });
-    const holeMat = mat({ color: pal.hole, roughness: 0.9 });
     const screwMat = mat({ color: pal.screw, roughness: 0.34, metalness: 0.8 });
 
     const screw = (x: number, z: number, faceZ: number) => {
-      const s = new THREE.Mesh(geo(new THREE.CylinderGeometry(1.9, 1.9, 1.4, 14)), screwMat);
+      const seg = lowQuality ? 8 : 14;
+      const s = new THREE.Mesh(geo(new THREE.CylinderGeometry(1.9, 1.9, 1.4, seg)), screwMat);
       s.rotation.x = Math.PI / 2;
       s.position.set(x, z, faceZ + 0.6);
-      s.castShadow = true;
+      s.castShadow = !lowQuality;
       scene.add(s);
     };
 
@@ -519,7 +563,7 @@ export default function Model3D({
         zoneTrim(bay.zone.color)
       );
       trim.position.set(bx, STRIP.zc, STRIP.faceY - 1.5);
-      trim.castShadow = true;
+      trim.castShadow = !lowQuality;
       scene.add(trim);
 
       // Floor stripe on desk
@@ -567,7 +611,7 @@ export default function Model3D({
 
     for (const st of world.stations) {
       const id = st.svc.id;
-      const hamburger = createHamburgerJack(st, pal, jackHeight, jackRadius, id);
+      const hamburger = createHamburgerJack(st, pal, mat, jackHeight, jackRadius, id, lowQuality);
       scene.add(hamburger.group);
       hamburgers.set(id, hamburger);
       jackStates.current.set(id, true);
@@ -607,6 +651,11 @@ export default function Model3D({
       printOn(bay.x0, PANEL.z0, bay.w, PANEL.z1 - PANEL.z0, bay.stations, FACE_Y + 0.15);
     }
 
+    // Face lookup
+    const faceOf = new Map<string, number>();
+    for (const st of world.stations) faceOf.set(st.node, st.faceY);
+    for (const bay of world.bays) faceOf.set(bay.strip.node, STRIP.faceY);
+
     // Cords
     for (const c of world.conns) {
       const curve = new THREE.CatmullRomCurve3(c.route.map(V), false, 'catmullrom', 0.4);
@@ -614,7 +663,7 @@ export default function Model3D({
         geo(new THREE.TubeGeometry(curve, Math.max(32, c.route.length * 10), CORD_R, 8, false)),
         mat({ color: pal.cord, roughness: 0.85 })
       );
-      tube.castShadow = true;
+      tube.castShadow = !lowQuality;
       scene.add(tube);
       for (const node of [c.a, c.b]) {
         const id = node.startsWith('svc:') ? node.slice(4) : null;
@@ -622,26 +671,21 @@ export default function Model3D({
       }
       for (const [node, end] of [[c.a, c.endA], [c.b, c.endB]] as const) {
         const hole = { x: end[0], z: end[2] };
-        const face = faceOf(node);
+        const face = faceOf.get(node);
         if (!hole || face === undefined) continue;
         const plug = between(V([hole.x, face, hole.z]), V(end), 1.7, plugMat);
-        plug.castShadow = true;
+        plug.castShadow = !lowQuality;
         scene.add(plug);
       }
     }
 
-    // Face lookup
-    const faceOf = new Map<string, number>();
-    for (const st of world.stations) faceOf.set(st.node, st.faceY);
-    for (const bay of world.bays) faceOf.set(bay.strip.node, STRIP.faceY);
-    const holeOf = (node: string, idx: number) => {
-      const st = world.stations.find((s: any) => s.node === node);
-      if (st) return st.holes.find((h: any) => h.conn === idx) ?? null;
-      const bay = world.bays.find((b: any) => b.strip.node === node);
-      return bay ? bay.strip.holes.find((h: any) => h.conn === idx) ?? null : null;
+    // Painting — emissive exists on standard/lambert materials only (low-quality uses basic)
+    const setEmissive = (m: THREE.Material, color: number, intensity: number) => {
+      const s = m as THREE.MeshStandardMaterial;
+      if (!s.emissive) return;
+      s.emissive.set(color);
+      s.emissiveIntensity = intensity;
     };
-
-    // Painting
     const paint = (sel: string | null, hov: string | null) => {
       for (const st of world.stations) {
         const id = st.svc.id;
@@ -651,8 +695,7 @@ export default function Model3D({
 
         const lamp = lamps.get(id)!;
         lamp.color.set(on ? pal.lamp : pal.off);
-        lamp.emissive.set(on ? pal.lamp : 0x000000);
-        lamp.emissiveIntensity = on ? (theme === 'light' ? 1.25 : 2.4) : 0;
+        setEmissive(lamp, on ? pal.lamp : 0x000000, on ? (theme === 'light' ? 1.25 : 2.4) : 0);
         (glows.get(id)!.material as THREE.SpriteMaterial).opacity = on ? (theme === 'light' ? 0.36 : 0.72) : 0;
 
         rings.get(id)!.color.set(id === sel ? pal.lamp : id === hov ? pal.focus : pal.ring);
@@ -667,18 +710,18 @@ export default function Model3D({
           const m = mesh.material as THREE.MeshStandardMaterial;
           const lit = id === sel;
           m.color.set(lit ? pal.cordLit : pal.cord);
-          m.emissive.set(lit ? pal.cordLit : 0x000000);
-          m.emissiveIntensity = lit ? (theme === 'light' ? 0.7 : 1.35) : 0;
+          setEmissive(m, lit ? pal.cordLit : 0x000000, lit ? (theme === 'light' ? 0.7 : 1.35) : 0);
         }
 
         // Light up traces connected to selected/hovered service
-        tracesGroup.traverse((obj) => {
-          if (obj.userData.bay) {
-            const bayId = obj.userData.bay;
-            const bay = world.bays.find(b => b.zone.id === bayId);
-            if (bay && bay.stations.some(s => s.svc.id === id)) {
-              if (obj.material === obj.userData.baseMat) {
-                obj.material = id === sel || id === hov ? obj.userData.litMat : obj.userData.baseMat;
+        tracesGroup.traverse((obj: THREE.Object3D) => {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.userData.bay) {
+            const bayId = mesh.userData.bay;
+            const bay = world.bays.find((b: any) => b.zone.id === bayId);
+            if (bay && bay.stations.some((s: any) => s.svc.id === id)) {
+              if (mesh.material === mesh.userData.baseMat) {
+                mesh.material = id === sel || id === hov ? mesh.userData.litMat : mesh.userData.baseMat;
               }
             }
           }
@@ -859,7 +902,7 @@ export default function Model3D({
       labels.domElement.remove();
       renderer.domElement.remove();
     };
-  }, [data, theme, transparent, ambient, compact, health]);
+  }, [data, theme, transparent, ambient, compact, lowQuality, health]);
 
   useEffect(() => { apiRef.current.paint(selected, hovered); }, [selected, hovered, health]);
 

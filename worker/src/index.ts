@@ -1,5 +1,4 @@
 // Portfolio Worker - Combined contact form + Manacitra architecture data
-import { Env } from './manacitra';
 import { generateManacitraData } from './manacitra';
 
 export interface Env {
@@ -43,7 +42,7 @@ const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const hits = new Map<string, number[]>();
 
 // Rate limiting (shared)
-async function isRateLimited(env: Env, ip: string): Promise<boolean> {
+export async function isRateLimited(env: Env, ip: string): Promise<boolean> {
   const kv = env.RATE_LIMIT;
   if (!kv) return isRateLimitedLocal(ip);
   const key = `rl:${ip}`;
@@ -52,7 +51,7 @@ async function isRateLimited(env: Env, ip: string): Promise<boolean> {
   return count > RATE_LIMIT_MAX;
 }
 
-function isRateLimitedLocal(ip: string, now = Date.now()): boolean {
+export function isRateLimitedLocal(ip: string, now = Date.now()): boolean {
   const recent = (hits.get(ip) ?? []).filter(t => now - t < RATE_LIMIT_WINDOW_MS);
   if (recent.length >= RATE_LIMIT_MAX) {
     hits.set(ip, recent);
@@ -217,7 +216,7 @@ async function handleManacitra(request: Request, env: Env): Promise<Response> {
 }
 
 // Health check handler
-async function handleHealth(request: Request, env: Env): Promise<Response> {
+async function handleHealth(): Promise<Response> {
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
     'Content-Type': 'application/json',
@@ -240,7 +239,7 @@ export default {
       return handleContact(request, env);
     }
     if (path === '/api/health' || path === '/api/health/') {
-      return handleHealth(request, env);
+      return handleHealth();
     }
 
     // Default: 404

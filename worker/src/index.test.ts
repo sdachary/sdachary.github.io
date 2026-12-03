@@ -25,6 +25,7 @@ function post(body: Record<string, unknown>, ip: string, origin = 'https://sdach
   ])
   return {
     method: 'POST',
+    url: 'https://portfolio-worker.example/api/contact',
     headers: { get: (key: string) => headers.get(key) ?? null },
     json: async () => body,
   } as unknown as Request

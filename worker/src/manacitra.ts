@@ -2,7 +2,7 @@
 // Generates live infrastructure topology + health from real probes
 
 export interface Env {
-  MANACITRA_KV: KVNamespace;
+  MANACITRA_KV?: KVNamespace;
   // Service endpoints to probe
   ORADB_HOST?: string;
   ORADB_PORT?: string;
@@ -199,19 +199,6 @@ const TOPOLOGY: Omit<ManacitraData, 'health' | 'stats' | 'generatedAt'> = {
 };
 
 // Probe implementations
-async function probeHttp(url: string, timeout = 5000): Promise<HealthCheck> {
-  const start = Date.now();
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeout);
-    const res = await fetch(url, { signal: controller.signal, method: 'GET' });
-    clearTimeout(timeoutId);
-    return { id: '', online: res.ok, latencyMs: Date.now() - start, checkedAt: new Date().toISOString() };
-  } catch (e) {
-    return { id: '', online: false, checkedAt: new Date().toISOString(), error: String(e) };
-  }
-}
-
 async function probeTailscale(env: Env): Promise<HealthCheck> {
   if (!env.TAILSCALE_API_KEY || !env.TAILSCALE_TAILNET) {
     return { id: 'tailscale', online: false, checkedAt: new Date().toISOString(), error: 'No Tailscale credentials' };
@@ -291,7 +278,9 @@ async function runAllProbes(env: Env): Promise<Record<string, HealthCheck>> {
   const results: Record<string, HealthCheck> = {};
 
   // First, read from KV (populated by cron job on oradev)
-  const kvData = await env.MANACITRA_KV.get('manacitra:health', 'json');
+  const kvData = env.MANACITRA_KV
+    ? await env.MANACITRA_KV.get('manacitra:health', 'json')
+    : null;
   if (kvData) {
     for (const [id, result] of Object.entries(kvData as Record<string, HealthCheck>)) {
       results[id] = result;
@@ -347,7 +336,7 @@ export async function generateManacitraData(env: Env, forceRefresh = false): Pro
   const cacheTtl = 300; // 5 minutes
 
   // Check cache first
-  if (!forceRefresh) {
+  if (!forceRefresh && env.MANACITRA_KV) {
     const cached = await env.MANACITRA_KV.get(cacheKey, 'json');
     if (cached) {
       const data = cached as ManacitraData;
@@ -371,7 +360,9 @@ export async function generateManacitraData(env: Env, forceRefresh = false): Pro
   data.stats = computeStats(data);
 
   // Cache the result
-  await env.MANACITRA_KV.put(cacheKey, JSON.stringify(data), { expirationTtl: cacheTtl });
+  if (env.MANACITRA_KV) {
+    await env.MANACITRA_KV.put(cacheKey, JSON.stringify(data), { expirationTtl: cacheTtl });
+  }
 
   return data;
 }

@@ -64,12 +64,14 @@ function Header({ online, total }: { online: number; total: number }) {
   );
 }
 
-function Tools({ query, onQuery, theme, onTheme, view, onView, onRefresh, loading, webglSupported }: {
+function Tools({ query, onQuery, theme, onTheme, view, onView, onRefresh, loading, webglSupported, lowQuality, onLowQuality }: {
   query: string; onQuery: (q: string) => void; theme: string; onTheme: () => void;
   view: string; onView: (v: ViewMode) => void;
   onRefresh: () => void;
   loading: boolean;
   webglSupported: boolean;
+  lowQuality: boolean;
+  onLowQuality: () => void;
 }) {
   return (
     <div className="mc-tools">
@@ -77,6 +79,16 @@ function Tools({ query, onQuery, theme, onTheme, view, onView, onRefresh, loadin
         <button data-on={view === 'model'} aria-pressed={view === 'model'} onClick={() => onView('model')} disabled={!webglSupported} title={webglSupported ? '' : 'WebGL not supported'}>Model</button>
         <button data-on={view === 'map'} aria-pressed={view === 'map'} onClick={() => onView('map')}>Map</button>
       </div>
+      {view === 'model' && webglSupported && (
+        <button
+          onClick={onLowQuality}
+          aria-pressed={lowQuality}
+          aria-label="Toggle low quality mode"
+          className="mc-icon-btn"
+          title={lowQuality ? 'Low quality on' : 'Low quality off'}
+          style={lowQuality ? { color: 'var(--anatomy-strong)' } : undefined}
+        >⚡</button>
+      )}
       <input
         type="search"
         value={query}
@@ -109,6 +121,15 @@ export default function Manacitra() {
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [webglSupported, setWebglSupported] = useState(true);
+  const [lowQuality, setLowQuality] = useState(() => {
+    const saved = localStorage.getItem('manacitra_lowq');
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+    // Auto-detect low-end devices: few cores, little memory, or a small high-DPI screen
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    return (nav.hardwareConcurrency ?? 8) <= 4
+      || (nav.deviceMemory ?? 8) <= 4;
+  });
   const data = useManacitraStore(s => s.data);
   const setData = useManacitraStore(s => s.setData);
   const highContrast = useManacitraStore(s => s.highContrast);
@@ -244,6 +265,11 @@ export default function Manacitra() {
           }}
           loading={refreshing}
           webglSupported={webglSupported}
+          lowQuality={lowQuality}
+          onLowQuality={() => setLowQuality((v) => {
+            localStorage.setItem('manacitra_lowq', v ? '0' : '1');
+            return !v;
+          })}
         />
       )}
 
@@ -267,6 +293,7 @@ export default function Manacitra() {
                 selected={selected}
                 hovered={hovered}
                 theme={highContrast ? 'light' : 'dark'}
+                lowQuality={lowQuality}
                 onSelect={(id) => { if (id) pick(id); else { setSelected(null); } }}
                 onHover={(id, x, y) => { setHovered(id); if (x !== undefined && y !== undefined) setTip({ x, y }); }}
                 onReady={(api) => { modelRef.current = api; }}

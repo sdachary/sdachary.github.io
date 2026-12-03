@@ -442,7 +442,7 @@
   "generated_at": "2026-12-02T18:00:00.000Z",
   "stats": {
     "total_services": 25,
-    "online": 15,
+    "online": 18,
     "zones": 6,
     "connections": 16,
     "total": 25
