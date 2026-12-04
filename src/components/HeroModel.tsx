@@ -28,8 +28,8 @@ class BoardBoundary extends Component<{ children: ReactNode }, { failed: boolean
 }
 
 /**
- * The real switchboard, rendered straight into the hero. No iframe, no frame:
- * the board's canvas has a transparent clear colour and the page shows through.
+ * Subtle isometric hero accent — a non-interactive, auto-rotating board that
+ * links to the full Manacitra map. Transparent, ambient, compact.
  */
 export default function HeroModel({ data }: { data: ManacitraData | null }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(readTheme)
@@ -56,6 +56,8 @@ export default function HeroModel({ data }: { data: ManacitraData | null }) {
               transparent
               ambient
               compact
+              interactive={false}
+              lowQuality={false}
               onSelect={() => {
                 window.open(
                   import.meta.env.BASE_URL + 'manacitra.html?view=model&quiet=1',

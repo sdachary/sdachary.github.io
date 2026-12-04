@@ -322,21 +322,20 @@
 }
 .mc-map svg { width: 100%; min-width: 720px; max-width: 1180px; height: auto; }
 
-/* Each column tints from its zone's own colour in data.json (--zone, set on the
-   group): coloured pads under the components, the way a circuit board's regions
-   read apart. Mix to an opaque colour, then dial the glass back with opacity so
-   the board still shows through exactly as before. */
+/* Tier bands: colored columns from zone colors in data.json */
 .mc-map-col {
-  fill: color-mix(in srgb, var(--zone, #8a8a8a) 16%, #131313);
-  fill-opacity: 0.55;
-  stroke: color-mix(in srgb, var(--zone, #8a8a8a) 55%, #a3a3a3);
-  stroke-opacity: 0.3;
+  fill: color-mix(in srgb, var(--zone, #8a8a8a) 18%, #131313);
+  fill-opacity: 0.6;
+  stroke: color-mix(in srgb, var(--zone, #8a8a8a) 60%, #a3a3a3);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
 }
 .iso[data-theme="light"] .mc-map-col {
-  fill: color-mix(in srgb, var(--zone, #8a8a8a) 14%, #ffffff);
-  fill-opacity: 0.72;
-  stroke: color-mix(in srgb, var(--zone, #8a8a8a) 60%, #000000);
-  stroke-opacity: 0.2;
+  fill: color-mix(in srgb, var(--zone, #8a8a8a) 16%, #ffffff);
+  fill-opacity: 0.75;
+  stroke: color-mix(in srgb, var(--zone, #8a8a8a) 65%, #000000);
+  stroke-opacity: 0.25;
+  stroke-width: 1;
 }
 
 .mc-map-tier {
@@ -346,41 +345,58 @@
 }
 .iso[data-theme="light"] .mc-map-tier { fill: #8a8a8f; }
 
+/* Service pill with status ring */
 .mc-map-svc { cursor: pointer; }
-.mc-map-svc rect {
-  fill: rgba(163, 163, 163, 0.07);
-  stroke: rgba(163, 163, 163, 0.16);
+.mc-map-pill {
+  fill: rgba(163, 163, 163, 0.06);
+  stroke: rgba(163, 163, 163, 0.14);
   transition: fill 0.15s ease, stroke 0.15s ease;
 }
-.iso[data-theme="light"] .mc-map-svc rect { fill: rgba(0, 0, 0, 0.04); stroke: rgba(0, 0, 0, 0.12); }
-.mc-map-svc[data-hovered] rect { fill: rgba(163, 163, 163, 0.14); }
-.mc-map-svc[data-selected] rect { fill: rgba(255, 140, 26, 0.14); stroke: #ff8c1a; }
-.iso[data-theme="light"] .mc-map-svc[data-hovered] rect { fill: rgba(0, 0, 0, 0.07); }
-.iso[data-theme="light"] .mc-map-svc[data-selected] rect { fill: rgba(194, 106, 0, 0.12); stroke: #c26a00; }
+.iso[data-theme="light"] .mc-map-pill { fill: rgba(0, 0, 0, 0.035); stroke: rgba(0, 0, 0, 0.1); }
+.mc-map-svc[data-hovered] .mc-map-pill { fill: rgba(163, 163, 163, 0.12); }
+.mc-map-svc[data-selected] .mc-map-pill { fill: rgba(255, 140, 26, 0.12); stroke: #ff8c1a; }
+.iso[data-theme="light"] .mc-map-svc[data-hovered] .mc-map-pill { fill: rgba(0, 0, 0, 0.06); }
+.iso[data-theme="light"] .mc-map-svc[data-selected] .mc-map-pill { fill: rgba(194, 106, 0, 0.1); stroke: #c26a00; }
 .mc-map-svc text {
   font: 500 12.5px var(--anatomy-sans, system-ui, sans-serif);
   fill: var(--anatomy-text);
   pointer-events: none;
 }
 .iso[data-theme="light"] .mc-map-svc text { fill: #1d1d1d; }
-.mc-map-lamp { fill: #5a5a5a; }
-.mc-map-lamp[data-on] { fill: #ffb454; }
+
+/* Status lamp - online/offline indicator */
+.mc-map-lamp { fill: #5a5a5a; transition: fill 0.2s ease; }
+.mc-map-lamp[data-on] { fill: #ffb454; filter: drop-shadow(0 0 4px rgba(255, 180, 84, 0.6)); }
 .mc-map-lamp[data-on="off"] { fill: #2a2a2a; stroke: rgba(163, 163, 163, 0.35); }
 .iso[data-theme="light"] .mc-map-lamp { fill: #c9c9cc; }
-.iso[data-theme="light"] .mc-map-lamp[data-on] { fill: #c26a00; }
+.iso[data-theme="light"] .mc-map-lamp[data-on] { fill: #c26a00; filter: drop-shadow(0 0 4px rgba(194, 106, 0, 0.5)); }
 .iso[data-theme="light"] .mc-map-lamp[data-on="off"] { fill: #b4b4b8; stroke: rgba(0, 0, 0, 0.2); }
+
+/* Pulse animation for online services */
+@keyframes mc-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.15); }
+}
+.mc-map-lamp[data-on] {
+  animation: mc-pulse 3s ease-in-out infinite;
+}
+.iso[data-theme="light"] .mc-map-lamp[data-on] {
+  animation: mc-pulse 3s ease-in-out infinite;
+}
+
 .mc-map-icon { color: var(--anatomy-muted); pointer-events: none; }
 .mc-map-svc[data-hovered] .mc-map-icon,
 .mc-map-svc[data-selected] .mc-map-icon { color: var(--anatomy-strong); }
 .iso[data-theme="light"] .mc-map-icon { color: #6b6b6b; }
 
+/* Connection wires with flow animation */
 .mc-map-wire {
   fill: none;
-  stroke: rgba(163, 163, 163, 0.3);
-  stroke-width: 1.4;
-  transition: stroke 0.15s ease, stroke-width 0.15s ease;
+  stroke: rgba(163, 163, 163, 0.25);
+  stroke-width: 1.2;
+  transition: stroke 0.15s ease, stroke-width 0.15s ease, filter 0.15s ease;
 }
-.iso[data-theme="light"] .mc-map-wire { stroke: rgba(0, 0, 0, 0.22); }
+.iso[data-theme="light"] .mc-map-wire { stroke: rgba(0, 0, 0, 0.18); }
 .mc-map-wire-label {
   font: 500 9.5px var(--anatomy-mono, ui-monospace, monospace);
   letter-spacing: 0.06em;
@@ -388,7 +404,6 @@
   text-anchor: middle;
   opacity: 0.6;
   pointer-events: none;
-  /* a halo in the page colour, so a label reads where wires cross under it */
   paint-order: stroke;
   stroke: #0b0b0b;
   stroke-width: 3px;
@@ -396,60 +411,35 @@
 }
 .iso[data-theme="light"] .mc-map-wire-label { stroke: #e9e9e7; }
 .iso[data-theme="light"] .mc-map-wire-label { fill: #8a8a8f; }
-.mc-map-wires > g[data-warm] .mc-map-wire { stroke: rgba(163, 163, 163, 0.6); }
+.mc-map-wires > g[data-warm] .mc-map-wire { stroke: rgba(163, 163, 163, 0.5); stroke-width: 1.6; }
 .mc-map-wires > g[data-lit] .mc-map-wire {
   stroke: #ff8c1a;
-  stroke-width: 2.2;
-  filter: drop-shadow(0 0 6px rgba(255, 140, 26, 0.55));
+  stroke-width: 2;
+  filter: drop-shadow(0 0 8px rgba(255, 140, 26, 0.5));
 }
-.iso[data-theme="light"] .mc-map-wires > g[data-warm] .mc-map-wire { stroke: rgba(0, 0, 0, 0.45); }
-.iso[data-theme="light"] .mc-map-wires > g[data-lit] .mc-map-wire { stroke: #c26a00; filter: none; }
+.iso[data-theme="light"] .mc-map-wires > g[data-warm] .mc-map-wire { stroke: rgba(0, 0, 0, 0.4); stroke-width: 1.6; }
+.iso[data-theme="light"] .mc-map-wires > g[data-lit] .mc-map-wire { stroke: #c26a00; filter: drop-shadow(0 0 6px rgba(194, 106, 0, 0.4)); }
 .mc-map-wires > g[data-lit] .mc-map-wire-label { fill: var(--anatomy-strong, #ededea); opacity: 1; }
 .iso[data-theme="light"] .mc-map-wires > g[data-lit] .mc-map-wire-label { fill: #1d1d1d; }
 
-/* --- dimensional-drawing annotation ---------------------------------------- */
-/* A drafting overlay on the map: real world.mjs constants drawn as dimension
-   lines with tick marks and a jack-pitch bubble. Schematic (not to scale), so
-   it stays deliberately faint and subordinate to the live content. */
-.mc-map-dims { pointer-events: none; }
-.mc-dim-line { stroke: rgba(163, 163, 163, 0.5); stroke-width: 1; fill: none; }
-.iso[data-theme="light"] .mc-dim-line { stroke: rgba(0, 0, 0, 0.38); }
-.mc-dim-tick { stroke: rgba(163, 163, 163, 0.6); stroke-width: 1; }
-.iso[data-theme="light"] .mc-dim-tick { stroke: rgba(0, 0, 0, 0.45); }
-.mc-dim-ext {
-  stroke: rgba(163, 163, 163, 0.28);
-  stroke-width: 1;
-  stroke-dasharray: 2 3;
-  fill: none;
+/* Flow particle - animated dot traveling along selected/hovered wires (JS-driven position) */
+.mc-flow-particle {
+  fill: #ff8c1a;
+  filter: drop-shadow(0 0 6px rgba(255, 140, 26, 0.8));
+  opacity: 0.9;
 }
-.iso[data-theme="light"] .mc-dim-ext { stroke: rgba(0, 0, 0, 0.2); }
-.mc-dim-text {
-  font: 500 8.5px var(--anatomy-mono, ui-monospace, monospace);
-  letter-spacing: 0.12em;
-  fill: var(--anatomy-muted);
-  /* a halo in the page colour so a label reads where it crosses content */
-  paint-order: stroke;
-  stroke: var(--anatomy-page, #0b0b0b);
-  stroke-width: 2.5px;
-  stroke-linejoin: round;
+.iso[data-theme="light"] .mc-flow-particle {
+  fill: #c26a00;
+  filter: drop-shadow(0 0 5px rgba(194, 106, 0, 0.7));
 }
-.iso[data-theme="light"] .mc-dim-text { fill: #8a8a8f; stroke: #f2f2ef; }
-/* the detail bubble echoes the jack it magnifies: a faint amber ring */
-.mc-dim-ring { stroke: rgba(255, 140, 26, 0.55); stroke-width: 1; fill: none; }
-.iso[data-theme="light"] .mc-dim-ring { stroke: rgba(194, 106, 0, 0.5); }
-.mc-dim-inset {
-  fill: var(--anatomy-card, #131313);
-  stroke: rgba(163, 163, 163, 0.4);
-  stroke-width: 1;
+.mc-map-wires > g[data-warm] .mc-flow-particle {
+  fill: #ffb454;
+  opacity: 0.6;
+  filter: drop-shadow(0 0 4px rgba(255, 180, 84, 0.6));
 }
-.iso[data-theme="light"] .mc-dim-inset { fill: #fbfbfa; stroke: rgba(0, 0, 0, 0.28); }
-.mc-dim-hole { fill: none; stroke: rgba(163, 163, 163, 0.6); stroke-width: 1; }
-.iso[data-theme="light"] .mc-dim-hole { stroke: rgba(0, 0, 0, 0.45); }
-.mc-dim-note {
-  font: 500 8px var(--anatomy-mono, ui-monospace, monospace);
-  letter-spacing: 0.16em;
-  fill: var(--anatomy-muted);
-  opacity: 0.7;
+.iso[data-theme="light"] .mc-map-wires > g[data-warm] .mc-flow-particle {
+  fill: #d47a00;
+  filter: drop-shadow(0 0 4px rgba(212, 122, 0, 0.5));
 }
 
 /* --- the model view ---------------------------------------------------------- */

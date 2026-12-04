@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { motion, useReducedMotion, useMotionValue, useSpring, useTransform } from 'motion/react'
-import type { MouseEvent } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
 import HeroModel from './HeroModel'
 import { ArrowRight, ExternalLink } from 'lucide-react'
 import type { ManacitraData } from '../manacitra/types'
@@ -28,27 +27,6 @@ export default function Hero() {
           animate: { opacity: 1, y: 0 },
           transition: { duration: 0.9, delay, ease },
         }
-
-  // the board floats and leans with the pointer — a framed screenshot reads
-  // flat, the same object reads as a physical thing in the room
-  const mx = useMotionValue(0.5)
-  const my = useMotionValue(0.5)
-  const rotateX = useSpring(useTransform(my, [0, 1], [7, -7]), { stiffness: 130, damping: 17 })
-  const rotateY = useSpring(useTransform(mx, [0, 1], [-7, 7]), { stiffness: 130, damping: 17 })
-  const scaleX = useSpring(useTransform(mx, [0, 1], [0.98, 1.02]), { stiffness: 130, damping: 17 })
-  const scaleY = useSpring(useTransform(my, [0, 1], [1.02, 0.98]), { stiffness: 130, damping: 17 })
-
-  const onMove = (e: MouseEvent<HTMLElement>) => {
-    if (reduce) return
-    const r = e.currentTarget.getBoundingClientRect()
-    mx.set(r.width ? (e.clientX - r.left) / r.width : 0.5)
-    my.set(r.height ? (e.clientY - r.top) / r.height : 0.5)
-  }
-  const onLeave = () => {
-    if (reduce) return
-    mx.set(0.5)
-    my.set(0.5)
-  }
 
   return (
     <section id="hero" className="hero">
@@ -82,13 +60,7 @@ export default function Hero() {
           </motion.div>
         </div>
 
-        <motion.figure
-          {...enter(0.3)}
-          className="hero-map"
-          style={{ rotateX, rotateY, scaleX, scaleY }}
-          onMouseMove={onMove}
-          onMouseLeave={onLeave}
-        >
+        <motion.figure {...enter(0.3)} className="hero-map">
           <div className="hero-map-float">
             <HeroModel data={data} />
             <figcaption className="hero-map-caption">
@@ -97,7 +69,7 @@ export default function Hero() {
                 {data ? `live · ${data.stats.online}/${data.stats.total}` : 'live estate'}
               </span>
               <span className="hero-map-caption-text">
-                Mānacitra, every node is a service I built and operate. Drag to turn it.
+                Mānacitra — every node is a service I built and operate. Click to explore.
               </span>
               <a
                 className="hero-map-open"

@@ -25,6 +25,7 @@ interface Props {
   ambient?: boolean;
   compact?: boolean;
   lowQuality?: boolean;
+  interactive?: boolean;
   onSelect?: (svcId: string | null) => void;
   onHover?: (svcId: string | null, x?: number, y?: number) => void;
   onReady?: (api: ModelApi) => void;
@@ -364,6 +365,7 @@ export default function Model3D({
   ambient = false,
   compact = false,
   lowQuality = false,
+  interactive = true,
   onSelect,
   onHover,
   onReady,
@@ -427,13 +429,19 @@ export default function Model3D({
     labels.domElement.style.pointerEvents = 'none';
     host.appendChild(labels.domElement);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.09;
-    controls.minDistance = 80;
-    controls.maxDistance = 900;
-    controls.maxPolarAngle = Math.PI * 0.88;
-    controls.target.set(-4, compact ? 40 : 62, compact ? -6 : 6);
+    let controls: OrbitControls | null = null;
+    if (interactive) {
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.09;
+      controls.minDistance = 80;
+      controls.maxDistance = 900;
+      controls.maxPolarAngle = Math.PI * 0.88;
+      controls.target.set(-4, compact ? 40 : 62, compact ? -6 : 6);
+    } else {
+      // Non-interactive: fixed camera for hero accent, subtle auto-rotate
+      controls = null;
+    }
 
     // Low quality: simpler lighting, no shadows
     scene.add(new THREE.AmbientLight(0xffffff, lowQuality ? 0.8 : (theme === 'light' ? 0.62 : 0.44)));
@@ -818,7 +826,7 @@ export default function Model3D({
     const want = { on: false };
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let dirty = true;
-    controls.addEventListener('change', () => { dirty = true; });
+    if (controls) controls.addEventListener('change', () => { dirty = true; });
     let raf = 0;
     const homeCam = camera.position.clone();
     const up = new THREE.Vector3(0, 1, 0);
@@ -826,30 +834,50 @@ export default function Model3D({
 
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      if (ambient && !userTouched && !reduced.matches && !want.on) {
-        const t = performance.now();
-        const a = Math.sin(t / 4200) * 0.045;
-        drift.copy(homeCam).sub(controls.target).applyAxisAngle(up, a);
-        drift.y += Math.cos(t / 6100) * 12;
-        camera.position.copy(controls.target).add(drift);
-        camera.lookAt(controls.target);
-        dirty = true;
-      }
-      if (want.on) {
-        if (reduced.matches || (controls.target.distanceTo(target) < 0.6 && camera.position.distanceTo(camTo) < 1)) {
-          controls.target.copy(target);
-          camera.position.copy(camTo);
-          want.on = false;
-        } else {
-          controls.target.lerp(target, 0.14);
-          camera.position.lerp(camTo, 0.14);
+      
+      if (!interactive) {
+        // Non-interactive hero mode: slow auto-rotate around center
+        if (ambient && !reduced.matches) {
+          const t = performance.now();
+          const a = Math.sin(t / 8000) * 0.02;
+          const radius = camera.position.distanceTo(target);
+          const height = camera.position.y - target.y;
+          drift.set(
+            radius * Math.sin(a),
+            height + Math.cos(t / 6100) * 8,
+            radius * Math.cos(a)
+          );
+          camera.position.copy(target).add(drift);
+          camera.lookAt(target);
+          dirty = true;
         }
-        dirty = true;
+      } else {
+        // Interactive mode: original behavior
+        if (ambient && !userTouched && !reduced.matches && !want.on) {
+          const t = performance.now();
+          const a = Math.sin(t / 4200) * 0.045;
+          drift.copy(homeCam).sub(controls!.target).applyAxisAngle(up, a);
+          drift.y += Math.cos(t / 6100) * 12;
+          camera.position.copy(controls!.target).add(drift);
+          camera.lookAt(controls!.target);
+          dirty = true;
+        }
+        if (want.on) {
+          if (reduced.matches || (controls!.target.distanceTo(target) < 0.6 && camera.position.distanceTo(camTo) < 1)) {
+            controls!.target.copy(target);
+            camera.position.copy(camTo);
+            want.on = false;
+          } else {
+            controls!.target.lerp(target, 0.14);
+            camera.position.lerp(camTo, 0.14);
+          }
+          dirty = true;
+        }
       }
       animateHamburgers();
       if (!dirty) return;
       dirty = false;
-      controls.update();
+      if (controls) controls.update();
       renderer.render(scene, camera);
       labels.render(scene, camera);
     };
@@ -871,10 +899,11 @@ export default function Model3D({
     apiRef.current = {
       paint: (sel: string | null, hov: string | null) => { paint(sel, hov); dirty = true; },
       focus(svcId) {
+        if (!interactive) return; // No focus in hero mode
         const st = svcId ? world.stations.find((s: any) => s.svc.id === svcId) : null;
         if (!st) return;
         target.set(st.cx, st.zc + 4, st.faceY + 14);
-        const dir = camera.position.clone().sub(controls.target).normalize();
+        const dir = camera.position.clone().sub(controls!.target).normalize();
         camTo.copy(target).addScaledVector(dir, 300);
         want.on = true;
       },
@@ -897,7 +926,7 @@ export default function Model3D({
       renderer.domElement.removeEventListener('pointerup', onUp);
       renderer.domElement.removeEventListener('pointerleave', onLeave);
       for (const item of junk) item.dispose();
-      controls.dispose();
+      controls?.dispose();
       renderer.dispose();
       labels.domElement.remove();
       renderer.domElement.remove();
