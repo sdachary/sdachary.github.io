@@ -55,7 +55,7 @@ export default function Hero({ className = '' }: Props) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
           >
-            Senior Data Analyst · AI & Automation · Hyderabad
+            Senior Data Analyst - AI & Automation - Hyderabad
           </motion.p>
 
           <motion.h1
@@ -128,7 +128,7 @@ export default function Hero({ className = '' }: Props) {
               <motion.div
                 className="hero-service-preview"
                 initial={{ opacity: 0, y: 20, height: 0 }}
-                animate={{ opacity: 1, y: 0, height: 'auto' }}
+                animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20, height: 0 }}
                 transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
               >
