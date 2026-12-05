@@ -9,47 +9,46 @@ import {
   GithubLogo,
 } from '@phosphor-icons/react';
 import { Icon } from './IconMap';
-import type { LanguageStat, RepoStat } from '../types';
+import { apiUrl } from '../config/api';
+import type { LanguageStat } from '../types';
+import { PROJECTS } from '../data/projects';
 
-// --- Radar chart data ---
+// --- Radar chart data (grounded in resume: Python/SQL/Power BI/Looker/Tableau/GCP/MCP) ---
 const RADAR_QUADRANTS = [
-  { id: 'languages', label: 'Languages', icon: 'code', color: '#2563eb' },
-  { id: 'infra', label: 'Infra & Data', icon: 'database', color: '#22c55e' },
-  { id: 'ai', label: 'AI & ML', icon: 'zap', color: '#f59e0b' },
-  { id: 'tools', label: 'Tools & Ops', icon: 'terminal', color: '#a855f7' },
+  { id: 'languages', label: 'Languages & Query', icon: 'code', color: '#2563eb' },
+  { id: 'bi', label: 'BI & Reporting', icon: 'database', color: '#16a34a' },
+  { id: 'cloud', label: 'Data & Cloud', icon: 'server', color: '#d97706' },
+  { id: 'ai', label: 'AI & Automation', icon: 'zap', color: '#a855f7' },
 ];
 
 const SKILLS_DATA = {
   languages: [
-    { name: 'TypeScript', level: 95, years: 5, icon: 'code' },
-    { name: 'Python', level: 90, years: 6, icon: 'code' },
-    { name: 'SQL', level: 90, years: 7, icon: 'database' },
-    { name: 'Rust', level: 60, years: 1, icon: 'code' },
-    { name: 'Go', level: 65, years: 2, icon: 'code' },
-    { name: 'Java', level: 75, years: 3, icon: 'code' },
+    { name: 'Python', level: 92, years: 4, icon: 'code' },
+    { name: 'SQL', level: 90, years: 5, icon: 'database' },
+    { name: 'TypeScript', level: 78, years: 2, icon: 'code' },
+    { name: 'JavaScript', level: 78, years: 3, icon: 'code' },
+    { name: 'Bash', level: 75, years: 3, icon: 'terminal' },
   ],
-  infra: [
-    { name: 'PostgreSQL', level: 90, years: 6, icon: 'database' },
-    { name: 'Cloudflare', level: 85, years: 3, icon: 'globe' },
-    { name: 'Docker', level: 88, years: 5, icon: 'server' },
-    { name: 'Kubernetes', level: 70, years: 3, icon: 'server' },
-    { name: 'Redis', level: 85, years: 4, icon: 'database' },
-    { name: 'Tailscale', level: 80, years: 2, icon: 'shield' },
-    { name: 'Linux/Ubuntu', level: 88, years: 8, icon: 'terminal' },
+  bi: [
+    { name: 'Power BI (DAX)', level: 90, years: 2, icon: 'server' },
+    { name: 'Looker', level: 88, years: 2, icon: 'server' },
+    { name: 'Tableau', level: 82, years: 3, icon: 'server' },
+    { name: 'Excel / Sheets', level: 90, years: 6, icon: 'database' },
+    { name: 'Power Automate', level: 78, years: 2, icon: 'zap' },
+  ],
+  cloud: [
+    { name: 'GCP / BigQuery', level: 85, years: 2, icon: 'server' },
+    { name: 'Microsoft Fabric', level: 70, years: 1, icon: 'server' },
+    { name: 'PostgreSQL', level: 80, years: 3, icon: 'database' },
+    { name: 'Cloudflare', level: 78, years: 2, icon: 'globe' },
+    { name: 'Spark / Databricks', level: 68, years: 2, icon: 'server' },
   ],
   ai: [
-    { name: 'RAG Pipelines', level: 85, years: 2, icon: 'zap' },
-    { name: 'Vector DBs (pgvector)', level: 80, years: 2, icon: 'database' },
-    { name: 'MCP / Agents', level: 88, years: 1, icon: 'zap' },
-    { name: 'LLM Fine-tuning', level: 60, years: 1, icon: 'zap' },
-    { name: 'Prompt Engineering', level: 85, years: 2, icon: 'zap' },
-  ],
-  tools: [
-    { name: 'GitHub Actions', level: 90, years: 4, icon: 'gitbranch' },
-    { name: 'Terraform', level: 75, years: 3, icon: 'terminal' },
-    { name: 'Observability (Gatus/Prometheus)', level: 80, years: 3, icon: 'server' },
-    { name: 'CI/CD Design', level: 85, years: 4, icon: 'gitbranch' },
-    { name: 'System Design', level: 90, years: 6, icon: 'globe' },
+    { name: 'LLM Automation (Copilot/MCP)', level: 80, years: 1, icon: 'zap' },
+    { name: 'Prompt Engineering', level: 80, years: 2, icon: 'zap' },
+    { name: 'RAG Pipelines', level: 72, years: 1, icon: 'zap' },
+    { name: 'Local LLMs (7B)', level: 70, years: 1, icon: 'zap' },
+    { name: 'Semantic Modelling', level: 82, years: 2, icon: 'database' },
   ],
 };
 
@@ -57,10 +56,13 @@ interface Props {
   className?: string;
 }
 
-import { apiUrl } from '../config/api';
+// Featured applications — curated, not scraped. Live products first.
+const FEATURED_APPS = ['chitragupta', 'sampada', 'vishwakarma', 'sadhan']
+  .map(id => PROJECTS.find(p => p.id === id)!)
+  .filter(Boolean);
 
 export default function TechRadar({ className = '' }: Props) {
-  const [githubStats, setGithubStats] = useState<{ languages: LanguageStat[]; topRepos: RepoStat[] } | null>(null);
+  const [githubStats, setGithubStats] = useState<{ languages: LanguageStat[] } | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<string>('languages');
 
   // Fetch GitHub stats (via worker or direct API)
@@ -83,9 +85,10 @@ export default function TechRadar({ className = '' }: Props) {
     <section id="tech-radar" className={`section tech-radar ${className}`} aria-labelledby="tech-radar-heading">
       <div className="container-wide">
         <motion.div className="section-header" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+          <span className="section-kicker">01 — Toolkit</span>
           <h2 id="tech-radar-heading" className="section-title">Technical Radar</h2>
           <p className="section-subtitle">
-            23 languages, 7 infra tools, 5 AI skills, 5 ops tools. Live GitHub data below.
+            Languages and platforms I reach for, ranked by depth — plus live GitHub stats.
           </p>
         </motion.div>
 
@@ -156,69 +159,61 @@ export default function TechRadar({ className = '' }: Props) {
                 <div className="github-avatar">
                   <GithubLogo size={20} weight="regular" />
                 </div>
-                <div>
-                  <h3>GitHub Live</h3>
-                  <p className="github-handle">@sdachary</p>
-                </div>
+                  <div>
+                    <h3>Live on GitHub</h3>
+                    <p className="github-handle">@sdachary</p>
+                  </div>
                 <a href="https://github.com/sdachary" target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
                   <ArrowUpRight size={12} weight="regular" />
                   View Profile
                 </a>
               </div>
 
-              {githubStats ? (
-                <>
-                  <div className="github-languages">
-                    <h4>Top Languages</h4>
-                    <div className="github-lang-list">
-                      {githubStats.languages.slice(0, 8).map((lang, i) => (
-                        <motion.div key={lang.language} className="github-lang-row" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3, delay: i * 0.06 }}>
-                          <span className="github-lang-color" style={{ background: lang.color }} />
-                          <span className="github-lang-name">{lang.language}</span>
-                          <span className="github-lang-pct">{lang.percentage.toFixed(1)}%</span>
-                          <div className="github-lang-bar">
-                            <div style={{ width: `${lang.percentage}%`, background: lang.color }} />
-                          </div>
-                        </motion.div>
-                      ))}
-                    </div>
+              {githubStats && githubStats.languages.length > 0 ? (
+                <div className="github-languages">
+                  <h4>Languages by bytes — GitHub</h4>
+                  <div className="github-lang-list">
+                    {githubStats.languages.slice(0, 6).map((lang) => (
+                      <div key={lang.language} className="github-lang-row">
+                        <span className="github-lang-color" style={{ background: lang.color }} />
+                        <span className="github-lang-name">{lang.language}</span>
+                        <span className="github-lang-pct">{lang.percentage.toFixed(1)}%</span>
+                        <div className="github-lang-bar">
+                          <div style={{ width: `${Math.min(100, lang.percentage)}%`, background: lang.color }} />
+                        </div>
+                      </div>
+                    ))}
                   </div>
-
-                  <div className="github-repos">
-                    <h4>Pinned Repositories</h4>
-                    <div className="github-repo-list">
-                      {githubStats.topRepos.slice(0, 4).map((repo, i) => (
-                        <motion.a
-                          key={repo.name}
-                          href={repo.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="github-repo-card"
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.3, delay: i * 0.06 }}
-                        >
-                          <div className="github-repo-info">
-                            <h5>{repo.name}</h5>
-                            <p>{repo.description || 'No description'}</p>
-                          </div>
-                          <div className="github-repo-meta">
-                            <span><GithubLogo size={12} weight="regular" /> {repo.stars}</span>
-                            <span>{repo.primaryLanguage}</span>
-                          </div>
-                        </motion.a>
-                      ))}
-                    </div>
-                  </div>
-                </>
+                </div>
               ) : (
-                <div className="github-loading">
-                  <div className="github-skeleton" />
+                <div className="github-loading" aria-hidden="true">
                   <div className="github-skeleton" />
                   <div className="github-skeleton" />
                   <div className="github-skeleton" />
                 </div>
               )}
+
+                  <div className="github-repos">
+                    <h4>Featured Applications</h4>
+                    <div className="featured-apps">
+                      {FEATURED_APPS.map(app => (
+                        <a
+                          key={app.id}
+                          href={app.liveUrl ?? app.repoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="featured-app"
+                        >
+                          <span className="featured-app-status" aria-hidden="true" />
+                          <span className="featured-app-body">
+                            <span className="featured-app-name">{app.name}</span>
+                            <span className="featured-app-desc">{app.tagline}</span>
+                          </span>
+                          <ArrowUpRight size={14} weight="regular" className="featured-app-arrow" aria-hidden="true" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
             </div>
           </motion.div>
         </div>

@@ -4,7 +4,7 @@
  *  Lazy-loads Graph and Flow views
  *  ============================================================================ */
 
-import { useState, useRef, useEffect, Suspense, lazy } from 'react';
+import { useState, useEffect, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -42,9 +42,6 @@ export default function SystemMap({
   const [hoveredServiceId, setHoveredServiceId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [health, setHealth] = useState<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
-  const architectureRef = useRef<HTMLDivElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  const [servicePositions, setServicePositions] = useState<Map<string, { x: number; y: number }>>(new Map());
 
   // Health polling
   useEffect(() => {
@@ -62,47 +59,6 @@ export default function SystemMap({
     fetchHealth();
     const interval = setInterval(fetchHealth, 30000);
     return () => clearInterval(interval);
-  }, []);
-
-  // Capture architecture layout for Flow view
-  useEffect(() => {
-    const updatePositions = () => {
-      if (!architectureRef.current) return;
-      const svg = architectureRef.current.querySelector('svg');
-      if (!svg) return;
-
-      const rect = svg.getBoundingClientRect();
-      setDimensions({ width: rect.width, height: rect.height });
-
-      // Extract service positions from SVG (they're in the same coordinate space)
-      const positions = new Map<string, { x: number; y: number }>();
-      const serviceGroups = svg.querySelectorAll('.system-map__service');
-      serviceGroups.forEach(group => {
-        const transform = group.getAttribute('transform');
-        if (transform) {
-          const match = transform.match(/translate\(([^,]+),\s*([^)]+)\)/);
-          if (match) {
-            const x = parseFloat(match[1]);
-            const y = parseFloat(match[2]);
-            // Find service ID from child elements or data attribute
-            const serviceId = group.getAttribute('data-service-id');
-            if (serviceId) {
-              positions.set(serviceId, { x: x + 80, y: y + 20 }); // Center of pill
-            }
-          }
-        }
-      });
-      setServicePositions(positions);
-    };
-
-    // Wait for render
-    const observer = new MutationObserver(updatePositions);
-    if (architectureRef.current) {
-      observer.observe(architectureRef.current, { childList: true, subtree: true });
-    }
-    setTimeout(updatePositions, 100);
-
-    return () => observer.disconnect();
   }, []);
 
   const handleServiceClick = (service: Service, svcHealth: HealthStatus | undefined) => {
@@ -134,10 +90,7 @@ export default function SystemMap({
     </Suspense>
   ) : (
     <Suspense fallback={<div className="system-map__loading">Loading flows…</div>}>
-      <SystemMapFlow
-        servicePositions={servicePositions}
-        dimensions={dimensions}
-      />
+      <SystemMapFlow onServiceClick={handleServiceClick} />
     </Suspense>
   );
 

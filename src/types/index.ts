@@ -143,7 +143,7 @@ export interface Project {
   description: string;
   architectureDescription: string;
   stack: string[];
-  metrics: { label: string; value: string }[];
+  metrics?: { label: string; value: string }[];
   liveUrl?: string;
   repoUrl?: string;
   imageUrl?: string;

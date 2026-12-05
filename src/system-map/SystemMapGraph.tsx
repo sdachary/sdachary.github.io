@@ -4,27 +4,25 @@
  *  Lazy-loaded, interactive pan/zoom, filter by tier
  *  ============================================================================ */
 
-import { useEffect, useMemo, useRef, useState, Suspense } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
   Background,
   Controls,
   MiniMap,
   useNodesState,
-  useEdgesState,
   addEdge,
-  Edge,
-  Node,
+  useEdgesState,
+  type Edge,
+  type Node,
   Handle,
   Position,
 } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
 import { Icon } from '../components/IconMap';
 import type { Service, HealthStatus } from '../types';
 import { INFRASTRUCTURE_DATA, getCriticalityColor, TIERS } from '../data/infrastructure';
 import './SystemMap.css';
-
-// --- Lazy load React Flow styles ---
-const ReactFlowStyles = lazy(() => import('@xyflow/react/dist/style.css').then((mod) => ({ default: mod.default as any })));
 
 // --- Custom Nodes ---
 interface ServiceNodeData extends Record<string, unknown> {
@@ -107,6 +105,9 @@ const ServiceEdge = ({ sourceX, sourceY, targetX, targetY, data }: any) => {
   );
 };
 
+const nodeTypes = { service: ServiceNode };
+const edgeTypes = { 'service-edge': ServiceEdge };
+
 // --- Graph View Component ---
 interface Props {
   className?: string;
@@ -125,7 +126,6 @@ export default function SystemMapGraph({
 }: Props) {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<ServiceNodeData>>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-  const [fitView, setFitView] = useState(false);
   const [filterTier, setFilterTier] = useState<string | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const reactFlowInstance = useRef<any>(null);
@@ -171,7 +171,6 @@ export default function SystemMapGraph({
 
     setNodes(newNodes);
     setEdges(newEdges);
-    setFitView(true);
   }, [setNodes, setEdges, onServiceClick]);
 
   // Filter nodes/edges based on tier filter and search
@@ -233,36 +232,34 @@ export default function SystemMapGraph({
 
   return (
     <div className={`system-map system-map--graph ${className}`} style={{ width: '100%', height: '100%', minHeight: '500px' }}>
-      <Suspense fallback={<div className="graph-loading">Loading graph…</div>}>
-        <ReactFlowStyles />
-        <ReactFlow
-          ref={reactFlowInstance}
-          nodes={filteredNodes}
-          edges={edgesWithHighlight}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onPaneClick={onPaneClick}
-          onNodeClick={onNodeClick}
-          onNodeMouseEnter={onNodeMouseEnter}
-          onNodeMouseLeave={onNodeMouseLeave}
-          nodeTypes={{ service: ServiceNode }}
-          edgeTypes={{ 'service-edge': ServiceEdge }}
-          fitView={fitView}
-          attributionPosition="bottom-left"
-          minZoom={0.1}
-          maxZoom={2}
-          defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
-          aria-label="Infrastructure topology graph"
-        >
-          <Background color="var(--color-border)" gap={20} size={1} />
-          <Controls />
-          <MiniMap
-            nodeColor={node => (node.data?.tierColor as string) || 'var(--color-border)'}
-            maskColor="rgba(0, 212, 255, 0.1)"
-          />
-        </ReactFlow>
-      </Suspense>
+      <ReactFlow
+        ref={reactFlowInstance}
+        nodes={filteredNodes}
+        edges={edgesWithHighlight}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onPaneClick={onPaneClick}
+        onNodeClick={onNodeClick}
+        onNodeMouseEnter={onNodeMouseEnter}
+        onNodeMouseLeave={onNodeMouseLeave}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        fitView
+        attributionPosition="bottom-left"
+        minZoom={0.1}
+        maxZoom={2}
+        aria-label="Infrastructure topology graph"
+      >
+        <Background color="var(--color-border)" gap={20} size={1} />
+        <Controls />
+        <MiniMap
+          nodeColor={(node) => (node.data?.tierColor as string) || '#a8a29e'}
+          maskColor="rgba(250, 250, 248, 0.72)"
+          pannable
+          zoomable
+        />
+      </ReactFlow>
 
       {/* Toolbar */}
       <div className="graph-toolbar">
@@ -357,6 +354,3 @@ export default function SystemMapGraph({
     </div>
   );
 }
-
-// Need to import lazy for ReactFlowStyles
-import { lazy } from 'react';

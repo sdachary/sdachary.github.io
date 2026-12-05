@@ -47,7 +47,7 @@ export default function Hero({ className = '' }: Props) {
       <div className="hero-bg" aria-hidden="true" />
 
       <div className="container-wide hero-grid">
-        {/* Left: Copy */}
+        {/* Copy block — full width, editorial scale */}
         <div className="hero-copy">
           <motion.p
             className="hero-meta"
@@ -55,7 +55,7 @@ export default function Hero({ className = '' }: Props) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
           >
-            Senior Data Analyst · AI Architect · Hyderabad
+            Senior Data Analyst · AI & Automation · Hyderabad
           </motion.p>
 
           <motion.h1
@@ -76,8 +76,7 @@ export default function Hero({ className = '' }: Props) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2, ease: [0.32, 0.72, 0, 1] }}
           >
-            I build infrastructure that runs at 3am. 7 production apps, 25 services, 99.2% uptime.
-            Every node in the map below is a real system - live health, real dependencies, actual traffic.
+            I build data products end to end — pipelines, dashboards, agents. 9 live products, one person, no committee.
           </motion.p>
 
           <motion.div
@@ -104,19 +103,19 @@ export default function Hero({ className = '' }: Props) {
             transition={{ duration: 0.5, delay: 0.5 }}
           >
             <span className="status-dot status-dot-online" aria-hidden="true" />
-            <span className="hero-live-text">18 healthy · 7 degraded · 5-min checks</span>
+            <span className="hero-live-text">18 of 25 services healthy right now</span>
             <a href="/manacitra.html" target="_blank" rel="noopener noreferrer" className="hero-live-link">
               Explore full map <ArrowUpRight size={12} weight="regular" />
             </a>
           </motion.div>
         </div>
 
-        {/* Right: System Map */}
+        {/* Full-width map */}
         <motion.div
           className="hero-map"
-          initial={{ opacity: 0, x: 40 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8, delay: 0.15, ease: [0.32, 0.72, 0, 1] }}
+          initial={{ opacity: 0, y: 40 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.25, ease: [0.32, 0.72, 0, 1] }}
         >
           <SystemMap
             compact={true}

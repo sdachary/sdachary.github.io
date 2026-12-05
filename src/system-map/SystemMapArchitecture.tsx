@@ -4,7 +4,7 @@
  *  SVG-based, no external deps, fast, accessible
  *  ============================================================================ */
 
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../components/IconMap';
 import type { Service, Connection, HealthStatus } from '../types';
@@ -21,6 +21,11 @@ const PILL_GAP = 16;
 const PADDING_X = 60;
 const PADDING_Y = 40;
 const LABEL_HEIGHT = 32;
+
+// Fixed virtual canvas — viewBox scales responsively, no JS measurement needed
+const TIERS_COUNT = 6; // zones in INFRASTRUCTURE_DATA
+const VW = 1400;
+const VH = PADDING_Y + TIERS_COUNT * (TIER_HEIGHT + TIER_GAP) + LABEL_HEIGHT + PADDING_Y - TIER_GAP;
 
 // --- Tier label icons ---
 const TIER_ICONS: Record<string, string> = {
@@ -65,22 +70,7 @@ export default function SystemMapArchitecture({
   onHover,
   viewMode = 'full',
 }: Props) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [health, setHealth] = useState<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
-
-  // Responsive dimensions
-  useEffect(() => {
-    const resize = () => {
-      if (svgRef.current) {
-        const rect = svgRef.current.getBoundingClientRect();
-        setDimensions({ width: rect.width, height: rect.height });
-      }
-    };
-    resize();
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
-  }, []);
 
   // Layout computation
   const layout = useMemo(() => {
@@ -88,7 +78,7 @@ export default function SystemMapArchitecture({
     const tierLayouts = tiers.map((tier, tierIndex) => {
       const services = tier.services;
       const totalWidth = services.length * PILL_WIDTH + (services.length - 1) * PILL_GAP;
-      const startX = (dimensions.width || 1200) / 2 - totalWidth / 2;
+      const startX = VW / 2 - totalWidth / 2;
       const y = PADDING_Y + tierIndex * (TIER_HEIGHT + TIER_GAP) + LABEL_HEIGHT + (TIER_HEIGHT - PILL_HEIGHT) / 2;
 
       return {
@@ -154,9 +144,7 @@ export default function SystemMapArchitecture({
       .filter(Boolean) as Array<Connection & { path: string; labelPos: { x: number; y: number }; fromPos: { x: number; y: number }; toPos: { x: number; y: number } }>;
 
     return { tierLayouts, connections, servicePositions };
-  }, [dimensions.width]);
-
-  if (!dimensions.width) return null;
+  }, []);
 
   const { tierLayouts, connections } = layout;
 
@@ -187,10 +175,10 @@ export default function SystemMapArchitecture({
   return (
     <div className={`system-map system-map--architecture ${className}`} role="img" aria-label="Infrastructure architecture diagram">
       <svg
-        ref={svgRef}
-        viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
+        viewBox={`0 0 ${VW} ${VH}`}
         preserveAspectRatio="xMidYMid meet"
         className="system-map__svg"
+        role="presentation"
       >
         <defs>
           {/* Gradient for tier backgrounds */}
@@ -223,7 +211,7 @@ export default function SystemMapArchitecture({
             <rect
               x={PADDING_X / 2}
               y={tierTop}
-              width={dimensions.width - PADDING_X}
+              width={VW - PADDING_X}
               height={tierBottom - tierTop}
               rx={12}
               fill="url(#tier-gradient)"

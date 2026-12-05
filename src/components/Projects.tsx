@@ -39,9 +39,10 @@ export default function ProjectsSection({ className = '' }: Props) {
     <section id="projects" className={`section projects-section ${className}`} aria-labelledby="projects-heading">
       <div className="container-wide">
         <motion.div className="section-header" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-          <h2 id="projects-heading" className="section-title">Featured Work</h2>
+          <span className="section-kicker">02 — Selected Work</span>
+          <h2 id="projects-heading" className="section-title">Things I've shipped</h2>
           <p className="section-subtitle">
-            7 production apps, 25 services, 99.2% uptime. Each card links to live service and source.
+            Chitragupta, Sampada, Vishwakarma and friends — shipped and running in production.
           </p>
         </motion.div>
 
@@ -80,7 +81,7 @@ export default function ProjectsSection({ className = '' }: Props) {
                 <p className="project-tagline">{project.tagline}</p>
                 <p className="project-desc">{project.description}</p>
 
-                {project.featured ? (
+                {project.featured && (
                   <>
                     <div className="project-architecture">
                       <h4>Architecture</h4>
@@ -93,16 +94,18 @@ export default function ProjectsSection({ className = '' }: Props) {
                       ))}
                     </div>
 
-                    <div className="project-metrics">
-                      {project.metrics.map((metric, idx) => (
-                        <div key={idx} className="metric">
-                          <span className="metric-value">{metric.value}</span>
-                          <span className="metric-label">{metric.label}</span>
-                        </div>
-                      ))}
-                    </div>
+                    {project.metrics && project.metrics.length > 0 && (
+                      <div className="project-metrics">
+                        {project.metrics.map((metric, idx) => (
+                          <div key={idx} className="metric">
+                            <span className="metric-value">{metric.value}</span>
+                            <span className="metric-label">{metric.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </>
-                ) : null}
+                )}
 
                 <div className="project-actions">
                   {project.liveUrl && (

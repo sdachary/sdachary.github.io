@@ -1,279 +1,467 @@
 /** ============================================================================
  *  SYSTEM MAP — FLOW VIEW
- *  Animated request paths with particles on the architecture diagram
- *  Canvas-based for smooth 60fps particle animation
- *  ============================================================================ */
+ *  Live request-path visualization. Self-contained canvas render: tiers,
+ *  services, connections and animated particles — no DOM measurement of the
+ *  Architecture view required.
+ *  ============================================================================= */
 
-import { useRef, useEffect, useState, useMemo } from 'react';
+import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import {
   Play,
   Pause,
   ArrowCounterClockwise,
-  CaretRight,
   Lightning,
+  CaretDown,
 } from '@phosphor-icons/react';
-import type { RequestPath, HealthStatus } from '../types';
-import { INFRASTRUCTURE_DATA, getServiceById } from '../data/infrastructure';
+import type { HealthStatus, Service } from '../types';
+import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
 import { apiUrl } from '../config/api';
+import {
+  VW, VH, computeFlowLayout, sampleConnection, polylineLengths, pointAtLength,
+  type PillRect,
+} from './flow-layout';
 import './SystemMap.css';
 
-// --- Particle class ---
-class FlowParticle {
-  path: RequestPath;
-  progress: number;
-  speed: number;
-  color: string;
-  size: number;
-  trail: Array<{ x: number; y: number; opacity: number }>;
+/* ---------- theme (light, on warm paper) ---------- */
+const T = {
+  bandFill: 'rgba(28, 25, 23, 0.030)',
+  bandStroke: 'rgba(28, 25, 23, 0.08)',
+  bandLabel: '#A8A29E',
+  bandSub: '#C9C6C0',
+  dotGrid: 'rgba(28, 25, 23, 0.055)',
+  pillFill: '#FFFFFF',
+  pillStroke: '#E4E1DC',
+  pillStrokeHover: '#C2410C',
+  pillStrokeSelected: '#C2410C',
+  pillText: '#1C1917',
+  pillSub: '#A8A29E',
+  conn: 'rgba(28, 25, 23, 0.16)',
+  connActive: 'rgba(194, 65, 12, 0.85)',
+  online: '#16A34A',
+  offline: '#DC2626',
+  unknown: '#D97706',
+};
 
-  constructor(path: RequestPath, color: string) {
-    this.path = path;
-    this.progress = Math.random(); // Random start position
-    this.speed = (path.particleSpeed || 1) * 0.0008; // Base speed
-    this.color = color;
-    this.size = 4;
-    this.trail = [];
-  }
-
-  update(deltaTime: number, pathPoints: Array<{ x: number; y: number }>) {
-    this.progress += this.speed * deltaTime;
-    if (this.progress >= 1) {
-      this.progress = 0;
-      this.trail = [];
-    }
-
-    // Get position along path
-    const idx = Math.min(Math.floor(this.progress * (pathPoints.length - 1)), pathPoints.length - 2);
-    const t = (this.progress * (pathPoints.length - 1)) % 1;
-    const p1 = pathPoints[idx];
-    const p2 = pathPoints[idx + 1];
-    const x = p1.x + (p2.x - p1.x) * t;
-    const y = p1.y + (p2.y - p1.y) * t;
-
-    // Update trail
-    this.trail.unshift({ x, y, opacity: 1 });
-    this.trail = this.trail.slice(0, 8).map(p => ({ ...p, opacity: p.opacity * 0.85 }));
-
-    return { x, y };
-  }
-
-  draw(ctx: CanvasRenderingContext2D) {
-    // Draw trail
-    this.trail.forEach((p, i) => {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, this.size * (1 - i * 0.1), 0, Math.PI * 2);
-      ctx.fillStyle = `${this.color}${Math.round(p.opacity * 255).toString(16).padStart(2, '0')}`;
-      ctx.fill();
-    });
-
-    // Draw head
-    const head = this.trail[0];
-    if (head) {
-      ctx.beginPath();
-      ctx.arc(head.x, head.y, this.size, 0, Math.PI * 2);
-      const gradient = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, this.size * 3);
-      gradient.addColorStop(0, this.color);
-      gradient.addColorStop(1, `${this.color}00`);
-      ctx.fillStyle = gradient;
-      ctx.fill();
-    }
-  }
+function statusColor(h?: HealthStatus): string {
+  if (!h || h.online === undefined) return T.unknown;
+  return h.online ? T.online : T.offline;
 }
 
-// --- Path computation (shared with architecture view) ---
-function computePathPoints(
-  path: RequestPath,
-  servicePositions: Map<string, { x: number; y: number }>
-): Array<{ x: number; y: number }> {
-  const points: Array<{ x: number; y: number }> = [];
-
-  for (let i = 0; i < path.steps.length - 1; i++) {
-    const from = servicePositions.get(path.steps[i]);
-    const to = servicePositions.get(path.steps[i + 1]);
-    if (!from || !to) continue;
-
-    const steps = 20;
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      // Curved path
-      const midX = (from.x + to.x) / 2;
-      const midY = (from.y + to.y) / 2 - 60 * Math.sin(t * Math.PI); // Arc upward
-      const x = (1 - t) ** 2 * from.x + 2 * (1 - t) * t * midX + t ** 2 * to.x;
-      const y = (1 - t) ** 2 * from.y + 2 * (1 - t) * t * midY + t ** 2 * to.y;
-      points.push({ x, y });
-    }
-  }
-
-  return points;
+interface Particle {
+  pathIndex: number;
+  dist: number;          // px along the polyline
+  speed: number;         // px per second
+  trail: Array<{ x: number; y: number }>;
 }
 
 interface Props {
   className?: string;
-  servicePositions?: Map<string, { x: number; y: number }>;
-  dimensions?: { width: number; height: number };
+  onServiceClick?: (service: Service, health: HealthStatus | undefined) => void;
 }
 
-export default function SystemMapFlow({
-  className = '',
-  servicePositions,
-  dimensions,
-}: Props) {
+export default function SystemMapFlow({ className = '', onServiceClick }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animationRef = useRef<number | undefined>(undefined);
-  const lastTimeRef = useRef<number>(0);
-  const particlesRef = useRef<FlowParticle[]>([]);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const healthRef = useRef<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
+  const hoverRef = useRef<string | null>(null);
+  const pillsRef = useRef<PillRect[]>([]);
+  const scaleRef = useRef({ sx: 1, sy: 1 });
+  const particlesRef = useRef<Particle[]>([]);
+  const pathPolysRef = useRef<Array<{ points: Array<{ x: number; y: number }>; cumulative: number[]; total: number }>>([]);
+
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [selectedPathId, setSelectedPathId] = useState<string | 'all'>('all');
-  const [health, setHealth] = useState<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
 
-  // Compute path points
-  const pathPointsMap = useMemo(() => {
-    const map = new Map<string, Array<{ x: number; y: number }>>();
-    if (!servicePositions) return map;
+  const isPlayingRef = useRef(isPlaying);
+  const speedRef = useRef(speed);
+  const selectedPathRef = useRef(selectedPathId);
+  isPlayingRef.current = isPlaying;
+  speedRef.current = speed;
+  selectedPathRef.current = selectedPathId;
 
-    INFRASTRUCTURE_DATA.requestPaths.forEach(path => {
-      map.set(path.id, computePathPoints(path, servicePositions));
-    });
-    return map;
-  }, [servicePositions]);
+  const layout = useMemo(() => computeFlowLayout(INFRASTRUCTURE_DATA.zones), []);
+  pillsRef.current = layout.pills;
 
-  // Initialize particles
+  const connections = useMemo(
+    () =>
+      INFRASTRUCTURE_DATA.connections.flatMap(c => {
+        const a = layout.pillById.get(c.from);
+        const b = layout.pillById.get(c.to);
+        return a && b ? [{ conn: c, points: sampleConnection(a, b) }] : [];
+      }),
+    [layout]
+  );
+
+  const pathPolys = useMemo(
+    () =>
+      INFRASTRUCTURE_DATA.requestPaths.map(rp => {
+        const points: Array<{ x: number; y: number }> = [];
+        for (let i = 0; i < rp.steps.length - 1; i++) {
+          const a = layout.pillById.get(rp.steps[i]);
+          const b = layout.pillById.get(rp.steps[i + 1]);
+          if (a && b) points.push(...sampleConnection(a, b));
+        }
+        const cumulative = polylineLengths(points);
+        return { path: rp, points, cumulative, total: cumulative[cumulative.length - 1] ?? 0 };
+      }),
+    [layout]
+  );
+  pathPolysRef.current = pathPolys;
+
+  // (Re)seed particles
   useEffect(() => {
-    if (!servicePositions) return;
-    particlesRef.current = INFRASTRUCTURE_DATA.requestPaths.map(path =>
-      new FlowParticle(path, path.color)
+    particlesRef.current = INFRASTRUCTURE_DATA.requestPaths.flatMap((rp, i) =>
+      [0, 0.5].map(offset => ({
+        pathIndex: i,
+        dist: (pathPolys[i]?.total ?? 0) * offset + Math.random() * 60,
+        speed: (rp.particleSpeed ?? 1) * 150,
+        trail: [] as Array<{ x: number; y: number }>,
+      }))
     );
-  }, [servicePositions]);
+  }, [pathPolys]);
 
   // Health polling
   useEffect(() => {
+    let cancelled = false;
     const fetchHealth = async () => {
       try {
         const res = await fetch(apiUrl('/api/health'));
         if (res.ok) {
           const data = await res.json();
-          setHealth(data);
+          if (!cancelled) healthRef.current = data;
         }
       } catch {
-        // Use static
+        /* keep last known health */
       }
     };
     fetchHealth();
-    const interval = setInterval(fetchHealth, 30000);
-    return () => clearInterval(interval);
+    const id = setInterval(fetchHealth, 30000);
+    return () => { cancelled = true; clearInterval(id); };
   }, []);
 
-  // Animation loop
-  useEffect(() => {
-    if (!isPlaying) return;
+  /* ---------------- canvas render ---------------- */
 
-    const animate = (time: number) => {
-      const deltaTime = time - lastTimeRef.current;
-      lastTimeRef.current = time;
+  const draw = useCallback((ctx: CanvasRenderingContext2D, advanceMs: number) => {
+    const W = VW, H = VH;
+    const health = healthRef.current;
+    const selected = selectedPathRef.current;
 
-      const canvas = canvasRef.current;
-      if (!canvas) return;
+    ctx.clearRect(0, 0, W, H);
 
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+    // Dot grid background
+    ctx.fillStyle = T.dotGrid;
+    for (let x = 40; x < W; x += 28) {
+      for (let y = 40; y < H; y += 28) {
+        ctx.fillRect(x, y, 1.6, 1.6);
+      }
+    }
 
-      // Clear
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Tier bands + labels
+    layout.tiers.forEach((tier, i) => {
+      const zone = INFRASTRUCTURE_DATA.zones[i];
+      ctx.beginPath();
+      ctx.roundRect(PAD_X - 18, tier.y, W - (PAD_X - 18) * 2, tier.height, 18);
+      ctx.fillStyle = T.bandFill;
+      ctx.fill();
+      ctx.strokeStyle = T.bandStroke;
+      ctx.lineWidth = 1;
+      ctx.stroke();
 
-      // Draw paths (subtle)
-      ctx.lineWidth = 1.5;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      try { (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '2px'; } catch { /* older engines */ }
+      ctx.fillStyle = T.bandLabel;
+      ctx.fillText(zone.label.toUpperCase(), PAD_X, tier.labelY);
+      ctx.font = '10px "IBM Plex Sans", sans-serif';
+      try { (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px'; } catch { /* older engines */ }
+      ctx.fillStyle = T.bandSub;
+      ctx.fillText(zone.subtitle, PAD_X + 8 + ctx.measureText(zone.label.toUpperCase() + '  ').width + 8, tier.labelY);
+    });
 
-      INFRASTRUCTURE_DATA.requestPaths.forEach(path => {
-        const points = pathPointsMap.get(path.id);
-        if (!points || points.length < 2) return;
+    const selectedPath = selected === 'all' ? null : pathPolysRef.current.find(p => p.path.id === selected)?.path ?? null;
+    const servicesInSelected = selectedPath ? new Set(selectedPath.steps) : null;
 
-        const isSelected = selectedPathId !== 'all' && selectedPathId !== path.id;
-        if (isSelected) return;
+    // Connections
+    connections.forEach(({ conn, points }) => {
+      const dim = servicesInSelected && !(servicesInSelected.has(conn.from) && servicesInSelected.has(conn.to));
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+      ctx.strokeStyle = T.conn;
+      ctx.globalAlpha = dim ? 0.16 : 0.9;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
 
-        const fromHealth = health[path.steps[0]]?.online;
-        const toHealth = health[path.steps[path.steps.length - 1]]?.online;
-        const isHealthy = fromHealth && toHealth;
+      // Arrowhead at the end
+      const n = points.length;
+      const pEnd = points[n - 1];
+      const pPrev = points[n - 4] ?? points[n - 2];
+      const angle = Math.atan2(pEnd.y - pPrev.y, pEnd.x - pPrev.x);
+      ctx.save();
+      ctx.translate(pEnd.x, pEnd.y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = dim ? 0.2 : 0.8;
+      ctx.fillStyle = T.conn;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-7, -4);
+      ctx.lineTo(-7, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    });
 
-        ctx.strokeStyle = isHealthy ? `${path.color}40` : `${path.color}15`;
+    // Highlight selected path glowline
+    if (selectedPath) {
+      const poly = pathPolysRef.current.find(p => p.path.id === selectedPath.id);
+      if (poly && poly.points.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = selectedPath.color;
+        ctx.globalAlpha = 0.9;
+        ctx.lineWidth = 2.2;
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = selectedPath.color;
         ctx.beginPath();
-        ctx.moveTo(points[0].x, points[0].y);
-        for (let i = 1; i < points.length; i++) {
-          ctx.lineTo(points[i].x, points[i].y);
-        }
+        ctx.moveTo(poly.points[0].x, poly.points[0].y);
+        for (let i = 1; i < poly.points.length; i++) ctx.lineTo(poly.points[i].x, poly.points[i].y);
         ctx.stroke();
-      });
+        ctx.restore();
+      }
+    }
 
-      // Draw particles
-      particlesRef.current.forEach(particle => {
-        const points = pathPointsMap.get(particle.path.id);
-        if (!points) return;
+    // Pills
+    const hovered = hoverRef.current;
+    layout.pills.forEach(pill => {
+      const service = INFRASTRUCTURE_DATA.zones.flatMap(z => z.services).find(s => s.id === pill.id);
+      if (!service) return;
+      const dim = servicesInSelected && !servicesInSelected.has(pill.id);
+      const isHover = hovered === pill.id;
 
-        const isSelected = selectedPathId !== 'all' && selectedPathId !== particle.path.id;
-        if (isSelected) return;
+      ctx.save();
+      ctx.globalAlpha = dim ? 0.22 : 1;
 
-        particle.update(deltaTime * speed, points);
-        particle.draw(ctx);
-      });
+      // Card
+      ctx.beginPath();
+      ctx.roundRect(pill.x, pill.y, pill.w, pill.h, 12);
+      ctx.fillStyle = T.pillFill;
+      if (isHover) {
+        ctx.shadowColor = 'rgba(194, 65, 12, 0.28)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 3;
+      }
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = isHover ? T.pillStrokeHover : T.pillStroke;
+      ctx.lineWidth = isHover ? 1.6 : 1;
+      ctx.stroke();
 
-      animationRef.current = requestAnimationFrame(animate);
-    };
+      const h = health[pill.id];
+      const sc = statusColor(h);
 
-    lastTimeRef.current = performance.now();
-    animationRef.current = requestAnimationFrame(animate);
+      // Status dot
+      ctx.beginPath();
+      ctx.arc(pill.x + pill.w - 14, pill.cy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = sc;
+      ctx.shadowColor = sc;
+      ctx.shadowBlur = 6;
+      ctx.fill();
+      ctx.shadowBlur = 0;
 
-    return () => {
-      if (animationRef.current) cancelAnimationFrame(animationRef.current);
-    };
-  }, [isPlaying, speed, selectedPathId, health, pathPointsMap, servicePositions]);
+      // Name
+      ctx.fillStyle = T.pillText;
+      ctx.font = '500 12px "IBM Plex Sans", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const maxName = pill.w - 56;
+      let name = service.name;
+      while (ctx.measureText(name).width > maxName && name.length > 3) {
+        name = name.slice(0, -2);
+      }
+      if (name !== service.name) name = name.slice(0, -1) + '…';
+      ctx.fillText(name, pill.x + 13, pill.cy - 6);
 
-  // Canvas resize
+      // Type sub-label
+      ctx.font = '9px "JetBrains Mono", monospace';
+      ctx.fillStyle = T.pillSub;
+      ctx.fillText(service.type.toUpperCase(), pill.x + 13, pill.cy + 9);
+
+      ctx.restore();
+    });
+
+    // Advance + draw particles
+    const sp = speedRef.current;
+    const dt = (advanceMs / 1000) * sp;
+    particlesRef.current.forEach(p => {
+      const poly = pathPolysRef.current[p.pathIndex];
+      if (!poly || poly.total <= 0) return;
+      const pathDef = INFRASTRUCTURE_DATA.requestPaths[p.pathIndex];
+      if (selectedPathRef.current !== 'all' && pathDef.id !== selectedPathRef.current) return;
+
+      p.dist = (p.dist + p.speed * dt) % poly.total;
+      const pos = pointAtLength(poly.points, poly.cumulative, p.dist);
+
+      p.trail.unshift({ x: pos.x, y: pos.y });
+      if (p.trail.length > 16) p.trail.pop();
+
+      // Trail
+      for (let i = p.trail.length - 1; i >= 1; i--) {
+        const t = 1 - i / p.trail.length;
+        ctx.globalAlpha = t * 0.5;
+        ctx.fillStyle = pathDef.color;
+        ctx.beginPath();
+        ctx.arc(p.trail[i].x, p.trail[i].y, 1.2 + t * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Head with glow
+      ctx.globalAlpha = 1;
+      ctx.shadowColor = pathDef.color;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = pathDef.color;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
+      ctx.globalAlpha = 1;
+    });
+  }, [layout, connections]);
+
+  // Main animation loop
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !dimensions) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = dimensions.width * dpr;
-    canvas.height = dimensions.height * dpr;
-    canvas.style.width = `${dimensions.width}px`;
-    canvas.style.height = `${dimensions.height}px`;
-
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    if (ctx) ctx.scale(dpr, dpr);
-  }, [dimensions]);
+    if (!ctx) return;
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0;
+    let last = performance.now();
+
+    const frame = (now: number) => {
+      const delta = Math.min(now - last, 64);
+      last = now;
+      ctx.save();
+      ctx.scale(scaleRef.current.sx, scaleRef.current.sy);
+      draw(ctx, delta);
+      ctx.restore();
+      raf = requestAnimationFrame(frame);
+    };
+
+    if (reduced) {
+      ctx.save();
+      ctx.scale(scaleRef.current.sx, scaleRef.current.sy);
+      draw(ctx, 0);
+      ctx.restore();
+      return;
+    }
+
+    let running = true;
+    const onVisibility = () => {
+      if (document.hidden && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (!document.hidden && isPlayingRef.current && !raf && running) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    if (isPlayingRef.current) raf = requestAnimationFrame(frame);
+    return () => {
+      running = false;
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [draw, isPlaying, selectedPathId]);
+
+  // Keep canvas sized to container with HiDPI scaling
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const wrap = wrapRef.current;
+    if (!canvas || !wrap) return;
+
+    const resize = () => {
+      const rect = wrap.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      scaleRef.current = { sx: canvas.width / VW, sy: canvas.height / VH };
+    };
+
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, []);
+
+  // Pointer → canvas coords
+  const toVirtual = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * VW,
+      y: ((e.clientY - rect.top) / rect.height) * VH,
+    };
+  }, []);
+
+  const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    const { x, y } = toVirtual(e);
+    const pill = layout.pills.find(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h);
+    if (!pill || !onServiceClick) return;
+    const service = INFRASTRUCTURE_DATA.zones.flatMap(z => z.services).find(s => s.id === pill.id);
+    if (service) onServiceClick(service, healthRef.current[service.id]);
+  }, [layout, onServiceClick, toVirtual]);
+
+  const handleMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    const { x, y } = toVirtual(e);
+    const hit = layout.pills.some(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h);
+    hoverRef.current = hit ? layout.pills.find(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h)!.id : null;
+    canvasRef.current!.style.cursor = hit ? 'pointer' : 'default';
+  }, [layout, toVirtual]);
 
   return (
-    <div className={`system-map system-map--flow ${className}`} style={{ position: 'relative', width: '100%', height: '100%', minHeight: '500px' }}>
-      <canvas
-        ref={canvasRef}
-        className="flow-canvas"
-        aria-label="Animated request flow visualization"
-      />
+    <div className={`system-map system-map--flow ${className}`}>
+      <div ref={wrapRef} className="flow-canvas-wrap">
+        <canvas
+          ref={canvasRef}
+          className="flow-canvas"
+          role="img"
+          aria-label="Animated request flow map. Paths travel from edge services through internal services. Select a path from the filter to isolate it, or activate a service to inspect it."
+          onClick={handleClick}
+          onMouseMove={handleMove}
+          onMouseLeave={() => { hoverRef.current = null; }}
+        />
+      </div>
 
       {/* Controls */}
       <div className="flow-controls">
         <div className="flow-controls-left">
           <button
-            onClick={() => setIsPlaying(!isPlaying)}
+            onClick={() => setIsPlaying(v => !v)}
             className="flow-btn"
-            aria-label={isPlaying ? 'Pause' : 'Play'}
+            aria-label={isPlaying ? 'Pause animation' : 'Play animation'}
           >
             {isPlaying ? <Pause size={16} weight="regular" /> : <Play size={16} weight="regular" />}
           </button>
           <button
             onClick={() => {
-              particlesRef.current.forEach(p => { p.progress = Math.random(); p.trail = []; });
+              particlesRef.current.forEach(p => { p.dist = Math.random() * 120; p.trail = []; });
             }}
             className="flow-btn"
-            aria-label="Restart"
+            aria-label="Restart particles"
           >
             <ArrowCounterClockwise size={16} weight="regular" />
           </button>
 
           <div className="flow-speed">
-            <Lightning size={12} weight="regular" style={{ color: 'var(--color-fg-muted)' }} />
+            <Lightning size={12} weight="regular" style={{ color: 'var(--color-fg-muted)' }} aria-hidden="true" />
             <input
               type="range"
               min="0.25"
@@ -284,16 +472,43 @@ export default function SystemMapFlow({
               className="flow-speed-slider"
               aria-label="Animation speed"
             />
-            <span className="flow-speed-label">{speed.toFixed(1)}x</span>
+            <span className="flow-speed-label">{speed.toFixed(1)}×</span>
           </div>
         </div>
 
         <div className="flow-controls-right">
+          {/* Keyboard-accessible inspect */}
+          <label className="flow-inspect">
+            <span className="flow-inspect-label">Inspect</span>
+            <select
+              className="flow-path-select"
+              aria-label="Open service details"
+              value=""
+              onChange={e => {
+                const id = e.target.value;
+                if (!id) return;
+                const service = INFRASTRUCTURE_DATA.zones.flatMap(z => z.services).find(s => s.id === id);
+                if (service && onServiceClick) onServiceClick(service, healthRef.current[service.id]);
+                e.currentTarget.value = '';
+              }}
+            >
+              <option value="">Service…</option>
+              {INFRASTRUCTURE_DATA.zones.map(zone => (
+                <optgroup key={zone.id} label={zone.label}>
+                  {zone.services.map(s => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <CaretDown size={12} weight="bold" className="flow-inspect-caret" aria-hidden="true" />
+          </label>
+
           <select
             value={selectedPathId}
             onChange={e => setSelectedPathId(e.target.value)}
             className="flow-path-select"
-            aria-label="Select flow path"
+            aria-label="Highlight a request path"
           >
             <option value="all">All Flows</option>
             {INFRASTRUCTURE_DATA.requestPaths.map(p => (
@@ -304,25 +519,25 @@ export default function SystemMapFlow({
       </div>
 
       {/* Path legend */}
-      <div className="flow-legend">
-        {INFRASTRUCTURE_DATA.requestPaths.map(path => (
-          <div
-            key={path.id}
-            className={`flow-legend-item ${selectedPathId !== 'all' && selectedPathId !== path.id ? 'flow-legend-item--dimmed' : ''}`}
-            style={{ '--path-color': path.color } as React.CSSProperties}
-          >
-            <span className="flow-legend-color" />
-            <span className="flow-legend-label">{path.label}</span>
-            <span className="flow-legend-services">
-              {path.steps.map((s, i) => (
-                <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  {getServiceById(s)?.name || s}
-                  {i < path.steps.length - 1 && <CaretRight size={10} weight="regular" style={{ color: 'var(--color-fg-subtle)' }} />}
-                </span>
-              ))}
-            </span>
-          </div>
-        ))}
+      <div className="flow-legend" role="list" aria-label="Request paths">
+        {INFRASTRUCTURE_DATA.requestPaths.map(path => {
+          const active = selectedPathId === 'all' || selectedPathId === path.id;
+          return (
+            <button
+              key={path.id}
+              type="button"
+              role="listitem"
+              className={`flow-legend-item ${active ? '' : 'flow-legend-item--dimmed'}`}
+              onClick={() => setSelectedPathId(prev => (prev === path.id ? 'all' : path.id))}
+              aria-pressed={selectedPathId === path.id}
+              style={{ '--path-color': path.color } as React.CSSProperties}
+            >
+              <span className="flow-legend-color" aria-hidden="true" />
+              <span className="flow-legend-label">{path.label}</span>
+              <span className="flow-legend-steps">{path.steps.length} hops</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

@@ -22,7 +22,7 @@ export default function Footer({ className = '' }: Props) {
               S Deepak Achary
             </motion.h3>
             <motion.p className="footer-title" initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ transitionDelay: '50ms' }}>
-              Senior Data Analyst · AI Architect
+              Senior Data Analyst · AI &amp; Automation
             </motion.p>
             <motion.p className="footer-location" initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ transitionDelay: '100ms' }}>
               Hyderabad, India
@@ -78,7 +78,7 @@ export default function Footer({ className = '' }: Props) {
         {/* Bottom bar */}
         <motion.div className="footer-bottom" initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}>
           <p className="footer-copyright">
-            © {currentYear} S Deepak Achary. Built with React, TypeScript, Tailwind v4, Motion. Deployed on Cloudflare Pages.
+            © {currentYear} S Deepak Achary. Built with React, TypeScript, Tailwind v4, Motion. Deployed on GitHub Pages.
           </p>
           <p className="footer-source">
             <a href="https://github.com/sdachary/sdachary.github.io" target="_blank" rel="noopener noreferrer">
