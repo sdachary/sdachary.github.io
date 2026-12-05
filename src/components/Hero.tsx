@@ -118,7 +118,6 @@ export default function Hero({ className = '' }: Props) {
           transition={{ duration: 0.8, delay: 0.25, ease: [0.32, 0.72, 0, 1] }}
         >
           <SystemMap
-            compact={true}
             onServiceSelect={handleServiceSelect}
           />
 

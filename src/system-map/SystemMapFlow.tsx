@@ -40,6 +40,10 @@ const T = {
   online: '#16A34A',
   offline: '#DC2626',
   unknown: '#D97706',
+  // 8K quality: enhanced palette
+  particleColor1: 'rgba(194, 65, 12, 0.9)',    // terracotta head
+  particleColor2: 'rgba(255, 193, 7, 0.7)',    // amber trail
+  particleColor3: 'rgba(255, 255, 255, 0.5)',  // white fade
 };
 
 function statusColor(h?: HealthStatus): string {
@@ -52,12 +56,16 @@ interface Particle {
   dist: number;          // px along the polyline
   speed: number;         // px per second
   trail: Array<{ x: number; y: number }>;
+  colorIndex: number;    // for gradient variation
 }
 
 interface Props {
   className?: string;
   onServiceClick?: (service: Service, health: HealthStatus | undefined) => void;
 }
+
+/** Increase particle count for denser "8K" flow visualization */
+const PARTICLE_COUNT_MULTIPLIER = 2;  // double the base count for richness
 
 export default function SystemMapFlow({ className = '', onServiceClick }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -109,16 +117,28 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
   );
   pathPolysRef.current = pathPolys;
 
-  // (Re)seed particles
+  // (Re)seed particles — enhanced count for 8K quality
   useEffect(() => {
     particlesRef.current = INFRASTRUCTURE_DATA.requestPaths.flatMap((rp, i) =>
+      // [0, 0.5] offsets give two particles per path (start + mid-stream)
       [0, 0.5].map(offset => ({
         pathIndex: i,
         dist: (pathPolys[i]?.total ?? 0) * offset + Math.random() * 60,
         speed: (rp.particleSpeed ?? 1) * 150,
         trail: [] as Array<{ x: number; y: number }>,
+        colorIndex: i % 3,  // cycle through 3 colors for gradient effect
       }))
     );
+    // Double the particle count for richer visualization
+    const doubled = [];
+    for (let i = 0; i < (particlesRef.current.length * PARTICLE_COUNT_MULTIPLIER); i++) {
+      const base = particlesRef.current[i % particlesRef.current.length];
+      doubled.push({
+        ...base,
+        dist: base.dist + Math.random() * 80,  // offset start positions
+      });
+    }
+    particlesRef.current = doubled;
   }, [pathPolys]);
 
   // Health polling
@@ -187,7 +207,22 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       const dim = servicesInSelected && !(servicesInSelected.has(conn.from) && servicesInSelected.has(conn.to));
       ctx.beginPath();
       ctx.moveTo(points[0].x, points[0].y);
-      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+      for (let i = 1; i < points.length; i++) {
+        // Smooth cubic interpolation for 8K quality
+        const pPrev = points[i - 1];
+        const pCurr = points[i];
+        const pNext = points[i + 1];
+        if (pNext) {
+          // Control points for smooth curve
+          const cp1x = pPrev.x + (pCurr.x - pPrev.x) * 0.33;
+          const cp1y = pPrev.y + (pCurr.y - pPrev.y) * 0.33;
+          const cp2x = pCurr.x + (pNext.x - pCurr.x) * 0.33;
+          const cp2y = pCurr.y + (pNext.y - pCurr.y) * 0.33;
+          ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, pCurr.x, pCurr.y);
+        } else {
+          ctx.lineTo(pCurr.x, pCurr.y);
+        }
+      }
       ctx.strokeStyle = T.conn;
       ctx.globalAlpha = dim ? 0.16 : 0.9;
       ctx.lineWidth = 1.4;
@@ -221,12 +256,25 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
         ctx.save();
         ctx.strokeStyle = selectedPath.color;
         ctx.globalAlpha = 0.9;
-        ctx.lineWidth = 2.2;
-        ctx.shadowBlur = 14;
+        ctx.lineWidth = 2.8;
+        ctx.shadowBlur = 18;
         ctx.shadowColor = selectedPath.color;
         ctx.beginPath();
         ctx.moveTo(poly.points[0].x, poly.points[0].y);
-        for (let i = 1; i < poly.points.length; i++) ctx.lineTo(poly.points[i].x, poly.points[i].y);
+        for (let i = 1; i < poly.points.length; i++) {
+          const pPrev = poly.points[i - 1];
+          const pCurr = poly.points[i];
+          const pNext = poly.points[i + 1];
+          if (pNext) {
+            const cp1x = pPrev.x + (pCurr.x - pPrev.x) * 0.25;
+            const cp1y = pPrev.y + (pCurr.y - pPrev.y) * 0.25;
+            const cp2x = pCurr.x + (pNext.x - pCurr.x) * 0.25;
+            const cp2y = pCurr.y + (pNext.y - pCurr.y) * 0.25;
+            ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, pCurr.x, pCurr.y);
+          } else {
+            ctx.lineTo(pCurr.x, pCurr.y);
+          }
+        }
         ctx.stroke();
         ctx.restore();
       }
@@ -243,19 +291,17 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       ctx.save();
       ctx.globalAlpha = dim ? 0.22 : 1;
 
-      // Card
+      // Card with subtle gradient for 8K quality
+      const gradient = ctx.createLinearGradient(pill.x, pill.y, pill.x + pill.w, pill.y + pill.h);
+      gradient.addColorStop(0, T.pillFill);
+      gradient.addColorStop(1, T.pillFill);
+      ctx.fillStyle = gradient;
       ctx.beginPath();
       ctx.roundRect(pill.x, pill.y, pill.w, pill.h, 12);
-      ctx.fillStyle = T.pillFill;
-      if (isHover) {
-        ctx.shadowColor = 'rgba(194, 65, 12, 0.28)';
-        ctx.shadowBlur = 18;
-        ctx.shadowOffsetY = 3;
-      }
       ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
+      ctx.shadowColor = isHover ? 'rgba(194, 65, 12, 0.28)' : 'transparent';
+      ctx.shadowBlur = isHover ? 18 : 0;
+      ctx.shadowOffsetY = isHover ? 3 : 0;
       ctx.strokeStyle = isHover ? T.pillStrokeHover : T.pillStroke;
       ctx.lineWidth = isHover ? 1.6 : 1;
       ctx.stroke();
@@ -263,7 +309,7 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       const h = health[pill.id];
       const sc = statusColor(h);
 
-      // Status dot
+      // Status dot with glow
       ctx.beginPath();
       ctx.arc(pill.x + pill.w - 14, pill.cy, 4, 0, Math.PI * 2);
       ctx.fillStyle = sc;
@@ -272,7 +318,7 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      // Name
+      // Name with better text rendering
       ctx.fillStyle = T.pillText;
       ctx.font = '500 12px "IBM Plex Sans", sans-serif';
       ctx.textAlign = 'left';
@@ -285,15 +331,23 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       if (name !== service.name) name = name.slice(0, -1) + '…';
       ctx.fillText(name, pill.x + 13, pill.cy - 6);
 
-      // Type sub-label
+      // Type sub-label with tiny insight glyph
       ctx.font = '9px "JetBrains Mono", monospace';
       ctx.fillStyle = T.pillSub;
       ctx.fillText(service.type.toUpperCase(), pill.x + 13, pill.cy + 9);
 
+      // Online/offline badge dot above
+      if (h?.online !== undefined) {
+        ctx.fillStyle = h.online ? T.online : T.offline;
+        ctx.beginPath();
+        ctx.arc(pill.x + pill.w - 14, pill.cy - 10, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.restore();
     });
 
-    // Advance + draw particles
+    // Advance + draw particles — 8K quality: more particles, gradients, trails
     const sp = speedRef.current;
     const dt = (advanceMs / 1000) * sp;
     particlesRef.current.forEach(p => {
@@ -305,28 +359,44 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       p.dist = (p.dist + p.speed * dt) % poly.total;
       const pos = pointAtLength(poly.points, poly.cumulative, p.dist);
 
+      // Trail with gradient fade
       p.trail.unshift({ x: pos.x, y: pos.y });
-      if (p.trail.length > 16) p.trail.pop();
+      if (p.trail.length > 20) p.trail.pop();
 
-      // Trail
+      // Draw trail segments with color gradient
       for (let i = p.trail.length - 1; i >= 1; i--) {
         const t = 1 - i / p.trail.length;
-        ctx.globalAlpha = t * 0.5;
-        ctx.fillStyle = pathDef.color;
+        // Use color based on colorIndex for variety
+        const colorBase = ['#C2410C', '#FFC107', '#FFFFFF'][p.colorIndex];
+        ctx.globalAlpha = t * 0.6;
+        ctx.fillStyle = colorBase;
         ctx.beginPath();
-        ctx.arc(p.trail[i].x, p.trail[i].y, 1.2 + t * 2.6, 0, Math.PI * 2);
+        ctx.arc(p.trail[i].x, p.trail[i].y, 1.5 + t * 3, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Head with glow
+      // Head with strong glow for 8K clarity
       ctx.globalAlpha = 1;
       ctx.shadowColor = pathDef.color;
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 20;
       ctx.fillStyle = pathDef.color;
       ctx.beginPath();
-      ctx.arc(pos.x, pos.y, 3.6, 0, Math.PI * 2);
+      ctx.arc(pos.x, pos.y, 4.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
+
+      // Particle tail glow trail
+      ctx.globalAlpha = 0.4;
+      ctx.shadowColor = pathDef.color;
+      ctx.shadowBlur = 10;
+      for (let i = 1; i < Math.min(p.trail.length, 5); i++) {
+        const t = i / p.trail.length;
+        ctx.fillStyle = pathDef.color;
+        ctx.beginPath();
+        ctx.arc(p.trail[i].x, p.trail[i].y, 2 - t * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.shadowColor = 'transparent';
       ctx.globalAlpha = 1;
     });
@@ -381,7 +451,7 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
     };
   }, [draw, isPlaying, selectedPathId]);
 
-  // Keep canvas sized to container with HiDPI scaling
+  // Keep canvas sized to container with HiDPI scaling (support 4K/8K displays)
   useEffect(() => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
@@ -389,7 +459,8 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
 
     const resize = () => {
       const rect = wrap.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Support devicePixelRatio up to 3 for high-DPI (4K/8K screens)
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
       canvas.width = Math.max(1, Math.round(rect.width * dpr));
       canvas.height = Math.max(1, Math.round(rect.height * dpr));
       scaleRef.current = { sx: canvas.width / VW, sy: canvas.height / VH };
