@@ -155,6 +155,7 @@ html {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -178,6 +179,7 @@ body {
   color: var(--color-fg);
   background-color: var(--color-bg);
   min-height: 100dvh;
+  overflow-x: clip;
 }
 
 /* Skip link */
