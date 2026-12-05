@@ -17,7 +17,7 @@ import type { HealthStatus, Service } from '../types';
 import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
 import { apiUrl } from '../config/api';
 import {
-  VW, VH, computeFlowLayout, sampleConnection, polylineLengths, pointAtLength,
+  VW, VH, PAD_X, computeFlowLayout, sampleConnection, polylineLengths, pointAtLength,
   type PillRect,
 } from './flow-layout';
 import './SystemMap.css';
@@ -67,7 +67,7 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
   const pillsRef = useRef<PillRect[]>([]);
   const scaleRef = useRef({ sx: 1, sy: 1 });
   const particlesRef = useRef<Particle[]>([]);
-  const pathPolysRef = useRef<Array<{ points: Array<{ x: number; y: number }>; cumulative: number[]; total: number }>>([]);
+  const pathPolysRef = useRef<Array<{ path: { id: string; label: string; steps: string[]; color: string; particleSpeed?: number }; points: Array<{ x: number; y: number }>; cumulative: number[]; total: number }>>([]);
 
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
