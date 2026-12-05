@@ -3,7 +3,7 @@
  *  ============================================================================ */
 
 import { motion } from 'motion/react';
-import { GraduationCap, MapPin, Calendar, Code, Sparkle } from '@phosphor-icons/react';
+import { GraduationCap, MapPin, Calendar, Code } from '@phosphor-icons/react';
 import { EXPERIENCE, EDUCATION, PERSONAL_LINE } from '../data/experience';
 
 interface Props {
@@ -58,7 +58,7 @@ export default function ExperienceSection({ className = '' }: Props) {
                   <div className="timeline-highlights">
                     {exp.highlights.map((highlight, idx) => (
                       <motion.div key={idx} className="timeline-highlight" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.05 }}>
-                        <Sparkle size={14} weight="regular" className="highlight-bullet" />
+                        <span className="highlight-bullet" aria-hidden="true">•</span>
                         <p>{highlight}</p>
                       </motion.div>
                     ))}

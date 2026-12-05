@@ -13,10 +13,10 @@ import type { LanguageStat, RepoStat } from '../types';
 
 // --- Radar chart data ---
 const RADAR_QUADRANTS = [
-  { id: 'languages', label: 'Languages', icon: 'code', color: '#22c55e' },
+  { id: 'languages', label: 'Languages', icon: 'code', color: '#2563eb' },
   { id: 'infra', label: 'Infra & Data', icon: 'database', color: '#22c55e' },
-  { id: 'ai', label: 'AI & ML', icon: 'zap', color: '#22c55e' },
-  { id: 'tools', label: 'Tools & Ops', icon: 'terminal', color: '#22c55e' },
+  { id: 'ai', label: 'AI & ML', icon: 'zap', color: '#f59e0b' },
+  { id: 'tools', label: 'Tools & Ops', icon: 'terminal', color: '#a855f7' },
 ];
 
 const SKILLS_DATA = {
@@ -83,7 +83,7 @@ export default function TechRadar({ className = '' }: Props) {
         <motion.div className="section-header" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
           <h2 id="tech-radar-heading" className="section-title">Technical Radar</h2>
           <p className="section-subtitle">
-            Depth across the stack - from bare metal to LLM orchestration. Live GitHub data below.
+            23 languages, 7 infra tools, 5 AI skills, 5 ops tools. Live GitHub data below.
           </p>
         </motion.div>
 

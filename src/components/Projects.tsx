@@ -41,7 +41,7 @@ export default function ProjectsSection({ className = '' }: Props) {
         <motion.div className="section-header" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
           <h2 id="projects-heading" className="section-title">Featured Work</h2>
           <p className="section-subtitle">
-            Deep-dives on the systems I've architected, built, and operate. Each card links to live service and source.
+            7 production apps, 25 services, 99.2% uptime. Each card links to live service and source.
           </p>
         </motion.div>
 

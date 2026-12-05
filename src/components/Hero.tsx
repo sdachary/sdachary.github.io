@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   EnvelopeSimple,
-  LinkedinLogo,
   GithubLogo,
   ArrowUpRight,
   CaretRight,
@@ -77,7 +76,7 @@ export default function Hero({ className = '' }: Props) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2, ease: [0.32, 0.72, 0, 1] }}
           >
-            I build and operate 25+ production services across data, AI, and infrastructure.
+            I build infrastructure that runs at 3am. 7 production apps, 25 services, 99.2% uptime.
             Every node in the map below is a real system - live health, real dependencies, actual traffic.
           </motion.p>
 
@@ -91,11 +90,7 @@ export default function Hero({ className = '' }: Props) {
               <EnvelopeSimple size={16} weight="regular" />
               Get in Touch
             </a>
-            <a href="https://www.linkedin.com/in/sdeepakachary/" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
-              <LinkedinLogo size={16} weight="regular" />
-              LinkedIn
-            </a>
-            <a href="https://github.com/sdachary" target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+            <a href="https://github.com/sdachary" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
               <GithubLogo size={16} weight="regular" />
               GitHub
             </a>
@@ -109,7 +104,7 @@ export default function Hero({ className = '' }: Props) {
             transition={{ duration: 0.5, delay: 0.5 }}
           >
             <span className="status-dot status-dot-online" />
-            <span className="hero-live-text">Live infrastructure - 25 services, 6 tiers, 5-min health checks</span>
+            <span className="hero-live-text">18 healthy · 7 degraded · 5-min checks</span>
             <a href="/manacitra.html" target="_blank" rel="noopener noreferrer" className="hero-live-link">
               Explore full map <ArrowUpRight size={12} weight="regular" />
             </a>

@@ -274,11 +274,9 @@ body {
 .btn-primary {
   background: var(--color-accent);
   color: var(--color-bg);
-  box-shadow: var(--shadow-glow);
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--color-accent-strong);
-  box-shadow: var(--shadow-glow-strong);
   transform: translateY(-1px);
 }
 
