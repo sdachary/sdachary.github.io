@@ -96,7 +96,9 @@ export default function SystemMap({
 
     // Wait for render
     const observer = new MutationObserver(updatePositions);
-    observer.observe(architectureRef.current!, { childList: true, subtree: true });
+    if (architectureRef.current) {
+      observer.observe(architectureRef.current, { childList: true, subtree: true });
+    }
     setTimeout(updatePositions, 100);
 
     return () => observer.disconnect();
