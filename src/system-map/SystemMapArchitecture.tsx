@@ -235,7 +235,7 @@ export default function SystemMapArchitecture({
 
             {/* Tier label */}
             <g className="system-map__tier-label" transform={`translate(${PADDING_X}, ${labelY})`}>
-              <Icon name={TIER_ICONS[tier.id] as any} size={16} color={tier.color} weight="bold" />
+              <Icon name={TIER_ICONS[tier.id] as any} size={16} color={tier.color} weight="bold" aria-hidden="true" />
               <text
                 x={24}
                 y={4}
@@ -325,9 +325,16 @@ export default function SystemMapArchitecture({
                   key={service.id}
                   className={`system-map__service ${isSelected ? 'system-map__service--selected' : ''} ${isHovered ? 'system-map__service--hovered' : ''}`}
                   transform={`translate(${x}, ${y})`}
+                  role="button"
+                  tabIndex={onServiceClick ? 0 : -1}
+                  aria-pressed={isSelected}
+                  aria-label={`${service.name}, ${isOnline ? 'online' : isOnline === false ? 'offline' : 'unknown status'}, ${service.desc}`}
                   onClick={() => onServiceClick?.(service, svcHealth)}
+                  onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && onServiceClick) { e.preventDefault(); onServiceClick(service, svcHealth); } }}
                   onMouseEnter={() => onHover?.(service.id)}
                   onMouseLeave={() => onHover?.(null)}
+                  onFocus={() => onHover?.(service.id)}
+                  onBlur={() => onHover?.(null)}
                   style={{ cursor: onServiceClick ? 'pointer' : 'default' }}
                 >
                   {/* Pill background */}
@@ -356,6 +363,7 @@ export default function SystemMapArchitecture({
                     className="system-map__status-dot"
                     animate={{ boxShadow: isOnline ? '0 0 8px var(--color-success)' : 'none' }}
                     transition={{ duration: 1.5, repeat: Infinity }}
+                    aria-hidden="true"
                   />
 
                   {/* Service icon */}
@@ -365,6 +373,7 @@ export default function SystemMapArchitecture({
                     color={isSelected ? 'var(--color-accent)' : isOnline ? 'var(--color-fg)' : 'var(--color-fg-muted)'}
                     weight="regular"
                     style={{ pointerEvents: 'none' }}
+                    aria-hidden="true"
                   />
 
                   {/* Service name */}
@@ -392,7 +401,7 @@ export default function SystemMapArchitecture({
       {/* ViewMode indicator */}
       {viewMode === 'compact' && (
         <div className="system-map__compact-badge">
-          <Icon name="stack" size={12} weight="regular" />
+          <Icon name="stack" size={12} weight="regular" aria-hidden="true" />
           <span>Architecture View</span>
         </div>
       )}

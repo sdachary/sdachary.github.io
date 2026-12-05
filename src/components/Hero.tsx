@@ -8,7 +8,7 @@ import {
   EnvelopeSimple,
   GithubLogo,
   ArrowUpRight,
-  CaretRight,
+  X,
 } from '@phosphor-icons/react';
 import { Icon } from './IconMap';
 import SystemMap from '../system-map/SystemMap';
@@ -103,7 +103,7 @@ export default function Hero({ className = '' }: Props) {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.5 }}
           >
-            <span className="status-dot status-dot-online" />
+            <span className="status-dot status-dot-online" aria-hidden="true" />
             <span className="hero-live-text">18 healthy · 7 degraded · 5-min checks</span>
             <a href="/manacitra.html" target="_blank" rel="noopener noreferrer" className="hero-live-link">
               Explore full map <ArrowUpRight size={12} weight="regular" />
@@ -149,8 +149,8 @@ export default function Hero({ className = '' }: Props) {
                       </div>
                     </div>
                   </div>
-                  <button className="btn-ghost" onClick={() => { setSelectedService(null); setSelectedHealth(undefined); }}>
-                    <CaretRight size={18} weight="bold" style={{ transform: 'rotate(90deg)' }} />
+                  <button className="btn-ghost" onClick={() => { setSelectedService(null); setSelectedHealth(undefined); }} aria-label="Close">
+                    <X size={18} weight="bold" />
                   </button>
                 </div>
                 <p className="preview-desc">{selectedService.desc}</p>

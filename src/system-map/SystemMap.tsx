@@ -7,7 +7,7 @@
 import { useState, useRef, useEffect, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  CaretRight,
+  X,
   ArrowUpRight,
   GithubLogo,
 } from '@phosphor-icons/react';
@@ -161,15 +161,18 @@ export default function SystemMap({
         </AnimatePresence>
 
         {/* View tabs */}
-        <div className="view-tabs">
+        <div className="view-tabs" role="tablist">
           {VIEWS.map(({ id, label, icon }) => (
             <button
               key={id}
               className={`view-tab ${view === id ? 'active' : ''}`}
               onClick={() => { setView(id); setSelectedServiceId(null); setDrawerOpen(false); }}
-              aria-pressed={view === id}
+              role="tab"
+              aria-selected={view === id}
+              aria-controls={`view-panel-${id}`}
+              id={`view-tab-${id}`}
             >
-              <Icon name={icon as any} size={12} weight="regular" style={{ marginRight: 6 }} />
+              <Icon name={icon as any} size={12} weight="regular" style={{ marginRight: 6 }} aria-hidden="true" />
               {label}
             </button>
           ))}
@@ -194,7 +197,7 @@ export default function SystemMap({
                     className="drawer-service-icon"
                     style={{ background: `${selectedService.color}20` }}
                   >
-                    <Icon name={selectedService.type as any} size={24} color={selectedService.color} weight="regular" />
+                    <Icon name={selectedService.type as any} size={24} color={selectedService.color} weight="regular" aria-hidden="true" />
                   </div>
                   <div>
                     <h3 className="drawer-service-name">{selectedService.name}</h3>
@@ -213,7 +216,7 @@ export default function SystemMap({
                   onClick={() => { setDrawerOpen(false); setSelectedServiceId(null); }}
                   aria-label="Close"
                 >
-                  <CaretRight size={20} weight="bold" style={{ transform: 'rotate(90deg)' }} />
+                  <X size={20} weight="bold" />
                 </button>
               </div>
 
@@ -221,7 +224,7 @@ export default function SystemMap({
                 <div className="drawer-section">
                   <h4>Status</h4>
                   <div className="drawer-status">
-                    <span className={`status-dot ${selectedHealth?.online ? 'status-dot-online' : selectedHealth?.online === false ? 'status-dot-offline' : 'status-dot-unknown'}`} />
+                    <span className={`status-dot ${selectedHealth?.online ? 'status-dot-online' : selectedHealth?.online === false ? 'status-dot-offline' : 'status-dot-unknown'}`} aria-hidden="true" />
                     <span>{selectedHealth?.online ? 'Online' : selectedHealth?.online === false ? 'Offline' : 'Unknown'}</span>
                     {selectedHealth?.checked_at && (
                       <span className="drawer-timestamp">Last checked: {new Date(selectedHealth.checked_at).toLocaleString()}</span>
@@ -264,7 +267,7 @@ export default function SystemMap({
                           <div key={`${conn.from}-${conn.to}`} className="drawer-connection">
                             <span className="drawer-connection-label">{conn.label}</span>
                             <span className="drawer-connection-target">
-                              <span className={`status-dot ${otherHealth?.online ? 'status-dot-online' : otherHealth?.online === false ? 'status-dot-offline' : 'status-dot-unknown'}`} />
+                              <span className={`status-dot ${otherHealth?.online ? 'status-dot-online' : otherHealth?.online === false ? 'status-dot-offline' : 'status-dot-unknown'}`} aria-hidden="true" />
                               {other.name}
                             </span>
                           </div>

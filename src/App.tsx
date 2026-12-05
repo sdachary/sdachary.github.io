@@ -29,7 +29,7 @@ function App() {
         </div>
       </nav>
 
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1}>
         <Hero />
         <TechRadar />
         <ProjectsSection />

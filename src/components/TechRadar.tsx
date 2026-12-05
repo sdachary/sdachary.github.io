@@ -95,14 +95,18 @@ export default function TechRadar({ className = '' }: Props) {
             <div className="card-core radar-core">
               <div className="radar-header">
                 <h3>Skill Quadrants</h3>
-                <div className="radar-quadrant-tabs">
+                <div className="radar-quadrant-tabs" role="tablist">
                   {RADAR_QUADRANTS.map(q => (
                     <button
                       key={q.id}
                       className={`radar-tab ${activeQuadrant === q.id ? 'active' : ''}`}
                       onClick={() => setActiveQuadrant(q.id)}
+                      role="tab"
+                      aria-selected={activeQuadrant === q.id}
+                      aria-controls={`radar-panel-${q.id}`}
+                      id={`radar-tab-${q.id}`}
                     >
-                      <Icon name={q.icon as any} size={14} weight="regular" />
+                      <Icon name={q.icon as any} size={14} weight="regular" aria-hidden="true" />
                       <span>{q.label}</span>
                     </button>
                   ))}
@@ -228,7 +232,7 @@ export default function TechRadar({ className = '' }: Props) {
               return (
                 <div key={category} className="chip-category">
                   <div className="chip-category-header">
-                    <Icon name={quadrant?.icon as any} size={14} weight="regular" style={{ color: quadrant?.color }} />
+                    <Icon name={quadrant?.icon as any} size={14} weight="regular" style={{ color: quadrant?.color }} aria-hidden="true" />
                     <h4>{quadrant?.label}</h4>
                   </div>
                   <div className="chip-list">

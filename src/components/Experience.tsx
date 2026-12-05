@@ -31,7 +31,7 @@ export default function ExperienceSection({ className = '' }: Props) {
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.5, delay: i * 0.06, ease: [0.32, 0.72, 0, 1] }}
             >
-              <div className="timeline-marker">
+              <div className="timeline-marker" aria-hidden="true">
                 <div className="timeline-dot" />
                 <div className="timeline-line" />
               </div>
@@ -68,7 +68,7 @@ export default function ExperienceSection({ className = '' }: Props) {
                     <div className="timeline-metrics">
                       {exp.metrics.map((metric, idx) => (
                         <motion.div key={idx} className="timeline-metric" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: idx * 0.06 }}>
-                          <Code size={14} weight="regular" className="metric-icon" />
+                          <Code size={14} weight="regular" className="metric-icon" aria-hidden="true" />
                           <span>{metric}</span>
                         </motion.div>
                       ))}
@@ -92,9 +92,9 @@ export default function ExperienceSection({ className = '' }: Props) {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, delay: EXPERIENCE.length * 0.1, ease: [0.32, 0.72, 0, 1] }}
           >
-            <div className="timeline-marker">
+            <div className="timeline-marker" aria-hidden="true">
               <div className="timeline-dot education-dot">
-                <GraduationCap size={12} weight="regular" />
+                <GraduationCap size={12} weight="regular" aria-hidden="true" />
               </div>
               <div className="timeline-line" />
             </div>
