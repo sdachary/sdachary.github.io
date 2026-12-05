@@ -32,12 +32,12 @@ export default function Footer({ className = '' }: Props) {
           {/* Center: Direct CTAs */}
           <div className="footer-ctas">
             <motion.div className="footer-cta-group" initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-              <a href="mailto:deepak@achary.dev" className="btn btn-primary footer-btn">
+              <a href="mailto:deepakachary246@gmail.com" className="btn btn-primary footer-btn">
                 <EnvelopeSimple size={16} weight="regular" />
                 <span>Email</span>
                 <ArrowUpRight size={12} weight="regular" className="btn-icon-trail" />
               </a>
-              <a href="https://linkedin.com/in/sdachary" target="_blank" rel="noopener noreferrer" className="btn btn-secondary footer-btn">
+              <a href="https://www.linkedin.com/in/sdeepakachary/" target="_blank" rel="noopener noreferrer" className="btn btn-secondary footer-btn">
                 <LinkedinLogo size={16} weight="regular" />
                 <span>LinkedIn</span>
                 <ArrowUpRight size={12} weight="regular" className="btn-icon-trail" />
@@ -68,7 +68,8 @@ export default function Footer({ className = '' }: Props) {
                 <li><Globe size={14} weight="regular" /> <a href="https://sdachary.github.io" target="_blank" rel="noopener noreferrer">Portfolio (this site)</a></li>
                 <li><ArrowUpRight size={14} weight="regular" /> <a href="https://vayalabs.in" target="_blank" rel="noopener noreferrer">Vaya Labs</a></li>
                 <li><GithubLogo size={14} weight="regular" /> <a href="https://github.com/sdachary" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-                <li><LinkedinLogo size={14} weight="regular" /> <a href="https://linkedin.com/in/sdachary" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+                <li><LinkedinLogo size={14} weight="regular" /> <a href="https://www.linkedin.com/in/sdeepakachary/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+                <li><ArrowUpRight size={14} weight="regular" /> <a href="https://x.com/sdeepakachary" target="_blank" rel="noopener noreferrer">Twitter/X</a></li>
               </ul>
             </motion.div>
           </div>

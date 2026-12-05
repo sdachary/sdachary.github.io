@@ -87,11 +87,11 @@ export default function Hero({ className = '' }: Props) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3, ease: [0.32, 0.72, 0, 1] }}
           >
-            <a href="mailto:deepak@achary.dev" className="btn btn-primary">
+            <a href="mailto:deepakachary246@gmail.com" className="btn btn-primary">
               <EnvelopeSimple size={16} weight="regular" />
               Get in Touch
             </a>
-            <a href="https://linkedin.com/in/sdachary" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
+            <a href="https://www.linkedin.com/in/sdeepakachary/" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
               <LinkedinLogo size={16} weight="regular" />
               LinkedIn
             </a>
