@@ -6,7 +6,7 @@
    ============================================================================ */
 
 @theme {
-  /* --- Color: Neutral base (Zinc) + single accent (Electric Blue) --- */
+  /* --- Color: Neutral base (Zinc) + single accent (Warm Terracotta) --- */
   --color-bg: #0a0a0b;                    /* Near-black, not pure */
   --color-bg-elevated: #131314;           /* Cards, panels */
   --color-bg-hover: #1a1a1b;
@@ -16,16 +16,16 @@
   --color-fg-muted: #a1a1aa;              /* Secondary text */
   --color-fg-subtle: #71717a;             /* Tertiary, placeholders */
 
-  --color-accent: #00d4ff;                /* Electric Blue - THE accent */
-  --color-accent-soft: #00d4ff26;         /* 15% for glows, backgrounds */
-  --color-accent-strong: #00b8e6;         /* Hover/active */
-  --color-accent-dim: #00d4ff1a;          /* 10% for subtle fills */
+  --color-accent: #e86c00;                /* Warm Terracotta - THE accent */
+  --color-accent-soft: #e86c0026;         /* 15% for glows, backgrounds */
+  --color-accent-strong: #cc5a00;         /* Hover/active */
+  --color-accent-dim: #e86c001a;          /* 10% for subtle fills */
 
   /* Semantic status colors (use sparingly, never as primary accent) */
   --color-success: #22c55e;
   --color-warning: #f59e0b;
   --color-error: #ef4444;
-  --color-info: #00d4ff;                  /* Maps to accent */
+  --color-info: #e86c00;                  /* Maps to accent */
 
   /* --- Typography: Geist + Geist Mono (variable fonts) --- */
   --font-sans: "Geist", system-ui, -apple-system, sans-serif;
@@ -82,8 +82,8 @@
   --shadow-md: 0 8px 16px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.45);
   --shadow-xl: 0 24px 48px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 0 40px rgba(0, 212, 255, 0.15);
-  --shadow-glow-strong: 0 0 60px rgba(0, 212, 255, 0.25);
+  --shadow-glow: 0 0 40px rgba(232, 108, 0, 0.15);
+  --shadow-glow-strong: 0 0 60px rgba(232, 108, 0, 0.25);
 
   /* --- Transitions (custom cubic-bezier, no linear/ease-in-out) --- */
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);

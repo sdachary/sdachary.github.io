@@ -213,7 +213,7 @@ export function getCriticalityColor(criticality: Service['criticality']): string
   switch (criticality) {
     case 'critical': return '#ef4444';
     case 'high': return '#f59e0b';
-    case 'medium': return '#00d4ff';
+    case 'medium': return '#e86c00';
     case 'low': return '#22c55e';
     default: return '#71717a';
   }
