@@ -225,6 +225,126 @@ async function handleHealth(): Promise<Response> {
   return new Response(JSON.stringify({ ok: true, timestamp: new Date().toISOString() }), { headers: corsHeaders });
 }
 
+// GitHub stats handler
+async function handleGitHubStats(env: Env): Promise<Response> {
+  const corsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Content-Type': 'application/json',
+    'Cache-Control': 'public, max-age=3600, stale-while-revalidate=7200',
+  };
+
+  if (!env.GITHUB_TOKEN) {
+    return new Response(JSON.stringify({ error: 'GitHub token not configured' }), {
+      status: 503,
+      headers: corsHeaders,
+    });
+  }
+
+  // Debug: log token prefix
+  console.log('GITHUB_TOKEN prefix:', env.GITHUB_TOKEN?.substring(0, 10));
+
+  try {
+    const headers = {
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Accept: 'application/vnd.github.v3+json',
+      'User-Agent': 'portfolio-worker',
+    };
+
+    // Fetch user repos to calculate language stats
+    const reposRes = await fetch('https://api.github.com/user/repos?per_page=100&sort=updated&affiliation=owner', { headers });
+    if (!reposRes.ok) {
+      const errorText = await reposRes.text();
+      console.error('GitHub repos fetch failed:', reposRes.status, errorText);
+      throw new Error(`GitHub repos fetch failed: ${reposRes.status} - ${errorText}`);
+    }
+    const repos = await reposRes.json();
+
+    // Fetch language stats for each repo (batched)
+    const languageBytes: Record<string, number> = {};
+    const repoStats: Array<{
+      name: string;
+      description: string;
+      url: string;
+      stars: number;
+      forks: number;
+      primaryLanguage: string;
+      updatedAt: string;
+    }> = [];
+
+    for (const repo of repos.slice(0, 30)) { // Limit to 30 most recent repos
+      if (repo.fork) continue;
+
+      // Get languages for this repo
+      const langRes = await fetch(`https://api.github.com/repos/${repo.full_name}/languages`, { headers });
+      if (langRes.ok) {
+        const langs = await langRes.json();
+        for (const [lang, bytes] of Object.entries(langs)) {
+          languageBytes[lang] = (languageBytes[lang] || 0) + (bytes as number);
+        }
+      }
+
+      // Build repo stat
+      repoStats.push({
+        name: repo.name,
+        description: repo.description || '',
+        url: repo.html_url,
+        stars: repo.stargazers_count,
+        forks: repo.forks_count,
+        primaryLanguage: repo.language || 'Unknown',
+        updatedAt: repo.updated_at,
+      });
+    }
+
+    // Sort repos by stars desc, then updated desc
+    repoStats.sort((a, b) => b.stars - a.stars || new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+    // Compute language percentages
+    const totalBytes = Object.values(languageBytes).reduce((a, b) => a + b, 0);
+    const languageColors: Record<string, string> = {
+      TypeScript: '#3178c6',
+      JavaScript: '#f1e05a',
+      Python: '#3572A5',
+      Rust: '#dea584',
+      Go: '#00ADD8',
+      Java: '#b07219',
+      'C++': '#f34b7d',
+      C: '#555555',
+      HTML: '#e34c26',
+      CSS: '#563d7c',
+      Shell: '#89e051',
+      Dockerfile: '#384d54',
+      Makefile: '#427819',
+      Vue: '#41b883',
+      Svelte: '#ff3e00',
+      Kotlin: '#A97BFF',
+      Swift: '#FA7343',
+      Ruby: '#701516',
+      PHP: '#4F5D95',
+      Scala: '#c22d40',
+      R: '#198CE7',
+      Julia: '#a270ba',
+    };
+
+    const languages = Object.entries(languageBytes)
+      .map(([language, bytes]) => ({
+        language,
+        bytes,
+        percentage: totalBytes > 0 ? Math.round((bytes / totalBytes) * 1000) / 10 : 0,
+        color: languageColors[language] || '#888888',
+      }))
+      .sort((a, b) => b.bytes - a.bytes)
+      .slice(0, 15);
+
+    return new Response(JSON.stringify({ languages, topRepos: repoStats.slice(0, 10) }), { headers: corsHeaders });
+  } catch (e) {
+    console.error('GitHub stats fetch failed:', e);
+    return new Response(JSON.stringify({ error: 'Failed to fetch GitHub stats', detail: String(e) }), {
+      status: 500,
+      headers: corsHeaders,
+    });
+  }
+}
+
 // Main router
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -240,6 +360,9 @@ export default {
     }
     if (path === '/api/health' || path === '/api/health/') {
       return handleHealth();
+    }
+    if (path === '/api/github-stats' || path === '/api/github-stats/') {
+      return handleGitHubStats(env);
     }
 
     // Default: 404

@@ -14,6 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import type { RequestPath, HealthStatus } from '../types';
 import { INFRASTRUCTURE_DATA, getServiceById } from '../data/infrastructure';
+import { apiUrl } from '../config/api';
 import './SystemMap.css';
 
 // --- Particle class ---
@@ -149,7 +150,7 @@ export default function SystemMapFlow({
   useEffect(() => {
     const fetchHealth = async () => {
       try {
-        const res = await fetch('/api/health');
+        const res = await fetch(apiUrl('/api/health'));
         if (res.ok) {
           const data = await res.json();
           setHealth(data);

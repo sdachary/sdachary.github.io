@@ -57,6 +57,8 @@ interface Props {
   className?: string;
 }
 
+import { apiUrl } from '../config/api';
+
 export default function TechRadar({ className = '' }: Props) {
   const [githubStats, setGithubStats] = useState<{ languages: LanguageStat[]; topRepos: RepoStat[] } | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<string>('languages');
@@ -65,7 +67,7 @@ export default function TechRadar({ className = '' }: Props) {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const res = await fetch('/api/github-stats');
+        const res = await fetch(apiUrl('/api/github-stats'));
         if (res.ok) {
           const data = await res.json();
           setGithubStats(data);

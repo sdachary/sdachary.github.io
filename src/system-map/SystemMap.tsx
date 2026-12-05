@@ -15,6 +15,7 @@ import { Icon } from '../components/IconMap';
 import type { Service, HealthStatus } from '../types';
 import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
 import SystemMapArchitecture from './SystemMapArchitecture';
+import { apiUrl } from '../config/api';
 import './SystemMap.css';
 
 // --- Lazy load heavy views ---
@@ -49,7 +50,7 @@ export default function SystemMap({
   useEffect(() => {
     const fetchHealth = async () => {
       try {
-        const res = await fetch('/api/health');
+        const res = await fetch(apiUrl('/api/health'));
         if (res.ok) {
           const data = await res.json();
           setHealth(data);

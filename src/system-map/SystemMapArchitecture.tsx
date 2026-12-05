@@ -9,6 +9,7 @@ import { motion } from 'motion/react';
 import { Icon } from '../components/IconMap';
 import type { Service, Connection, HealthStatus } from '../types';
 import { INFRASTRUCTURE_DATA, getCriticalityColor } from '../data/infrastructure';
+import { apiUrl } from '../config/api';
 import './SystemMap.css';
 
 // --- Constants ---
@@ -169,7 +170,7 @@ export default function SystemMapArchitecture({
   useEffect(() => {
     const fetchHealth = async () => {
       try {
-        const res = await fetch('/api/health');
+        const res = await fetch(apiUrl('/api/health'));
         if (res.ok) {
           const data = await res.json();
           setHealth(data);
