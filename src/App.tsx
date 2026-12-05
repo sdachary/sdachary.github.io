@@ -1,37 +1,44 @@
-import { lazy, Suspense } from 'react'
-import Navbar from './components/Navbar'
-import Hero from './components/Hero'
-import About from './components/About'
+/** ============================================================================
+ *  MAIN APP — Portfolio composition
+ *  ============================================================================ */
 
-const Experience = lazy(() => import('./components/Experience'))
-const Skills = lazy(() => import('./components/Skills'))
-const Projects = lazy(() => import('./components/Projects'))
-const ManacitraSection = lazy(() => import('./components/ManacitraSection'))
-const Blog = lazy(() => import('./components/Blog'))
-const RecentActivity = lazy(() => import('./components/RecentActivity'))
-const WorkWithMe = lazy(() => import('./components/WorkWithMe'))
-const Contact = lazy(() => import('./components/Contact'))
+import Hero from './components/Hero';
+import TechRadar from './components/TechRadar';
+import ProjectsSection from './components/Projects';
+import ExperienceSection from './components/Experience';
+import Footer from './components/Footer';
+import './styles/globals.css';
 
-function SectionFallback() {
-  return <div className="section" style={{ minHeight: 200 }} />
-}
-
-export default function App() {
+function App() {
   return (
     <>
-      <Navbar />
-      <Hero />
-      <About />
-      <Suspense fallback={<SectionFallback />}>
-        <Experience />
-        <Skills />
-        <Projects />
-        <ManacitraSection />
-        <Blog />
-        <RecentActivity />
-        <WorkWithMe />
-        <Contact />
-      </Suspense>
+      <nav className="navbar" role="navigation" aria-label="Main navigation">
+        <div className="container-wide navbar-inner">
+          <a href="/" className="navbar-brand" aria-label="Home">
+            <span className="navbar-logo">SDA</span>
+            <span className="navbar-name">Deepak Achary</span>
+          </a>
+          <div className="navbar-links">
+            <a href="#tech-radar" className="navbar-link">Skills</a>
+            <a href="#projects" className="navbar-link">Projects</a>
+            <a href="#experience" className="navbar-link">Experience</a>
+            <a href="/manacitra.html" target="_blank" rel="noopener noreferrer" className="navbar-link navbar-cta">
+              Live Map
+            </a>
+          </div>
+        </div>
+      </nav>
+
+      <main id="main-content">
+        <Hero />
+        <TechRadar />
+        <ProjectsSection />
+        <ExperienceSection />
+      </main>
+
+      <Footer />
     </>
-  )
+  );
 }
+
+export default App;

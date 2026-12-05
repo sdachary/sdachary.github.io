@@ -1,49 +1,133 @@
-import { motion } from 'motion/react'
-import experience from '../data/experience'
+/** ============================================================================
+ *  EXPERIENCE SECTION — Minimal, credible, scannable
+ *  ============================================================================ */
 
-const ease = [0.22, 1, 0.36, 1] as const
+import { motion } from 'motion/react';
+import { GraduationCap, MapPin, Calendar, Code, Sparkle } from '@phosphor-icons/react';
+import { EXPERIENCE, EDUCATION, PERSONAL_LINE } from '../data/experience';
 
-export default function Experience() {
+interface Props {
+  className?: string;
+}
+
+export default function ExperienceSection({ className = '' }: Props) {
   return (
-    <section id="experience" className="section section-divider">
-      <div className="sec-head">
-        <h2 className="sec-title">Experience</h2>
-        <span className="sec-note">Four roles, one decade</span>
-      </div>
+    <section id="experience" className={`section experience-section ${className}`} aria-labelledby="experience-heading">
+      <div className="container-normal">
+        <motion.div className="section-header" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+          <h2 id="experience-heading" className="section-title">Experience</h2>
+          <p className="section-subtitle">
+            Production systems at scale — from fintech event pipelines to AI agent orchestration.
+          </p>
+        </motion.div>
 
-      <div className="exp-list">
-        {experience.map((exp, i) => {
-          const [when, place] = exp.period.split('·').map(s => s.trim())
-          // Dense roles read as a list, short ones stay prose.
-          const points = exp.desc.split('. ').map((s, j, all) => (j < all.length - 1 ? s + '.' : s)).filter(Boolean)
-          return (
+        {/* Timeline */}
+        <motion.div className="timeline" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+          {EXPERIENCE.map((exp, i) => (
             <motion.article
-              key={exp.company}
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-60px' }}
-              transition={{ duration: 0.5, delay: i * 0.06, ease }}
-              className="exp-row"
+              key={exp.role}
+              className="timeline-item"
+              initial={{ opacity: 0, x: -30 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5, delay: i * 0.1, ease: [0.32, 0.72, 0, 1] }}
             >
-              <div className="exp-when">
-                <span className={when.includes('Present') ? 'exp-when-now' : undefined}>{when}</span>
-                {place && <span className="exp-when-place">{place}</span>}
+              <div className="timeline-marker">
+                <div className="timeline-dot" />
+                <div className="timeline-line" />
               </div>
-              <div>
-                <h3 className="exp-company">{exp.company}</h3>
-                <p className="exp-role">{exp.role}</p>
-                {points.length > 2 ? (
-                  <ul className="exp-points">
-                    {points.map(point => <li key={point}>{point}</li>)}
-                  </ul>
-                ) : (
-                  <p className="exp-desc">{exp.desc}</p>
-                )}
+
+              <div className="timeline-content card-shell">
+                <div className="card-core timeline-core">
+                  <div className="timeline-header">
+                    <div className="timeline-role">
+                      <h3>{exp.role}</h3>
+                      <p className="timeline-company">{exp.company}</p>
+                    </div>
+                    <div className="timeline-meta">
+                      <span className="timeline-period">
+                        <Calendar size={14} weight="regular" />
+                        {exp.period}
+                      </span>
+                      <span className="timeline-location">
+                        <MapPin size={14} weight="regular" />
+                        {exp.location}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="timeline-highlights">
+                    {exp.highlights.map((highlight, idx) => (
+                      <motion.div key={idx} className="timeline-highlight" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.05 }}>
+                        <Sparkle size={14} weight="regular" className="highlight-bullet" />
+                        <p>{highlight}</p>
+                      </motion.div>
+                    ))}
+                  </div>
+
+                  {exp.metrics && exp.metrics.length > 0 && (
+                    <div className="timeline-metrics">
+                      {exp.metrics.map((metric, idx) => (
+                        <motion.div key={idx} className="timeline-metric" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: idx * 0.05 }}>
+                          <Code size={14} weight="regular" className="metric-icon" />
+                          <span>{metric}</span>
+                        </motion.div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="timeline-stack">
+                    {exp.stack.map(tech => (
+                      <span key={tech} className="tech-tag">{tech}</span>
+                    ))}
+                  </div>
+                </div>
               </div>
             </motion.article>
-          )
-        })}
+          ))}
+
+          {/* Education */}
+          <motion.article
+            className="timeline-item education"
+            initial={{ opacity: 0, x: -30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.5, delay: EXPERIENCE.length * 0.1, ease: [0.32, 0.72, 0, 1] }}
+          >
+            <div className="timeline-marker">
+              <div className="timeline-dot education-dot">
+                <GraduationCap size={12} weight="regular" />
+              </div>
+              <div className="timeline-line" />
+            </div>
+
+            <div className="timeline-content card-shell">
+              <div className="card-core timeline-core">
+                <div className="timeline-header">
+                  <div className="timeline-role">
+                    <h3>{EDUCATION.degree}</h3>
+                    <p className="timeline-company">{EDUCATION.institution}</p>
+                  </div>
+                  <div className="timeline-meta">
+                    <span className="timeline-period">
+                      <Calendar size={14} weight="regular" />
+                      {EDUCATION.year}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </motion.article>
+
+          {/* End marker */}
+          <div className="timeline-end-marker">
+            <div className="timeline-dot end-dot" />
+          </div>
+        </motion.div>
+
+        {/* Personal line */}
+        <motion.p className="personal-line" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ transitionDelay: '300ms' }}>
+          {PERSONAL_LINE}
+        </motion.p>
       </div>
     </section>
-  )
+  );
 }

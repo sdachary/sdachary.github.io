@@ -1,93 +1,201 @@
-import { useEffect, useState } from 'react'
-import { motion, type Variants } from 'motion/react'
-import type { Project } from '../data/types'
-import { ExternalLink } from 'lucide-react'
+/** ============================================================================
+ *  PROJECTS SECTION — Featured deep-dives + compact list
+ *  ============================================================================ */
 
-const ease = [0.32, 0.72, 0, 1] as const
+import { motion } from 'motion/react';
+import {
+  ArrowUpRight,
+  GithubLogo,
+} from '@phosphor-icons/react';
+import { Icon } from './IconMap';
+import { PROJECTS, getFeaturedProjects, getProjectsByTier } from '../data/projects';
+import type { Project } from '../types';
 
-const container: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.05 } },
+const TIER_ICONS: Record<Project['tier'], string> = {
+  app: 'monitor',
+  infra: 'server',
+  data: 'database',
+  ai: 'zap',
+};
+
+const TIER_LABELS: Record<Project['tier'], string> = {
+  app: 'Applications',
+  infra: 'Infrastructure',
+  data: 'Data & Analytics',
+  ai: 'AI & ML',
+};
+
+interface Props {
+  className?: string;
 }
 
-const item: Variants = {
-  hidden: { opacity: 0, y: 14 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease } },
-}
-
-const isLive = (p: Project) => p.status_key === 'live' || p.status_key === 'open-source'
-
-export default function Projects() {
-  const [projects, setProjects] = useState<Project[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    fetch(import.meta.env.BASE_URL + 'projects.json')
-      .then(r => r.ok ? r.json() : [])
-      .then(d => { setProjects(d); setLoading(false) })
-      .catch(() => { setError(true); setLoading(false) })
-  }, [])
-
-  if (loading) return (
-    <section id="projects" className="section section-alt">
-      <div className="sec-head"><h2 className="sec-title">Projects</h2><span className="sec-note">Loading</span></div>
-      <div className="proj-list">
-        {[1, 2, 3].map(i => <div key={i} className="proj-row proj-row-skeleton" />)}
-      </div>
-    </section>
-  )
-
-  if (error) return (
-    <section id="projects" className="section section-alt">
-      <div className="sec-head"><h2 className="sec-title">Projects</h2><span className="sec-note">Unavailable</span></div>
-      <p className="activity-empty">Failed to load projects.</p>
-    </section>
-  )
-
-  if (projects.length === 0) return null
-
-  // Live work first, then the rest: a reader wants to see what runs today
-  // before what is still on the bench.
-  const sorted = [...projects]
-    .filter(p => p.slug !== 'manacitra')
-    .sort((a, b) => Number(isLive(b)) - Number(isLive(a)) || a.name.localeCompare(b.name))
-  const liveCount = sorted.filter(isLive).length
+export default function ProjectsSection({ className = '' }: Props) {
+  const featuredProjects = getFeaturedProjects();
+  const otherProjects = PROJECTS.filter(p => !p.featured);
 
   return (
-    <section id="projects" className="section section-alt">
-      <div className="sec-head">
-        <h2 className="sec-title">Projects</h2>
-        <span className="sec-note">{sorted.length} shipped, {liveCount} live</span>
-      </div>
+    <section id="projects" className={`section projects-section ${className}`} aria-labelledby="projects-heading">
+      <div className="container-wide">
+        <motion.div className="section-header" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+          <h2 id="projects-heading" className="section-title">Featured Work</h2>
+          <p className="section-subtitle">
+            Deep-dives on the systems I've architected, built, and operate. Each card links to live service and source.
+          </p>
+        </motion.div>
 
-      <motion.div
-        variants={container}
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: '-60px' }}
-        className="proj-list"
-      >
-        {sorted.map((p, i) => {
-          const href = p.live_url || p.github_url
-          return (
-            <motion.article key={p.slug || i} variants={item} className="proj-row">
-              <div className="proj-main">
-                <h3 className="proj-name">
-                  {href ? (
-                    <a href={href} target="_blank" rel="noreferrer" className="proj-link">
-                      {p.name}
-                      <ExternalLink className="proj-arrow" aria-hidden="true" size={13} strokeWidth={1.5} />
+        {/* Featured Projects - Large Cards */}
+        <motion.div className="featured-grid" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+          {featuredProjects.map((project, i) => (
+            <motion.article
+              key={project.id}
+              className="project-card card-shell featured"
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: i * 0.1, ease: [0.32, 0.72, 0, 1] }}
+              whileHover={{ y: -4 }}
+            >
+              <div className="card-core project-core">
+                <div className="project-header">
+                  <div className="project-tier-badge">
+                    <Icon name={TIER_ICONS[project.tier] as any} size={14} weight="regular" />
+                    <span>{TIER_LABELS[project.tier]}</span>
+                  </div>
+                  <div className="project-links">
+                    {project.liveUrl && (
+                      <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className="project-link" aria-label="Live demo">
+                        <ArrowUpRight size={14} weight="regular" />
+                      </a>
+                    )}
+                    {project.repoUrl && (
+                      <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" className="project-link" aria-label="Repository">
+                        <GithubLogo size={14} weight="regular" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <h3 className="project-name">{project.name}</h3>
+                <p className="project-tagline">{project.tagline}</p>
+                <p className="project-desc">{project.description}</p>
+
+                <div className="project-architecture">
+                  <h4>Architecture</h4>
+                  <p>{project.architectureDescription}</p>
+                </div>
+
+                <div className="project-stack">
+                  {project.stack.map(tech => (
+                    <span key={tech} className="tech-tag">{tech}</span>
+                  ))}
+                </div>
+
+                <div className="project-metrics">
+                  {project.metrics.map((metric, idx) => (
+                    <div key={idx} className="metric">
+                      <span className="metric-value">{metric.value}</span>
+                      <span className="metric-label">{metric.label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="project-actions">
+                  {project.liveUrl && (
+                    <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                      <ArrowUpRight size={14} weight="regular" />
+                      Live Demo
                     </a>
-                  ) : p.name}
-                </h3>
-                <p className="proj-desc">{p.description}</p>
+                  )}
+                  {project.repoUrl && (
+                    <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
+                      <GithubLogo size={14} weight="regular" />
+                      Repository
+                    </a>
+                  )}
+                </div>
               </div>
-              <div className={`proj-status status-${p.status_key || 'local'}`}>{p.status}</div>
             </motion.article>
-          )
-        })}
-      </motion.div>
+          ))}
+        </motion.div>
+
+        {/* Other Projects - Compact Cards by Tier */}
+        <motion.div className="other-projects" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ transitionDelay: '200ms' }}>
+          <h3 className="subsection-title">More Projects</h3>
+          <div className="tier-tabs" role="tablist" aria-label="Filter by tier">
+            {(['app', 'infra', 'data', 'ai'] as Project['tier'][]).map(tier => (
+              <button
+                key={tier}
+                role="tab"
+                className="tier-tab"
+                aria-selected={false}
+              >
+                <Icon name={TIER_ICONS[tier] as any} size={14} weight="regular" />
+                <span>{TIER_LABELS[tier]}</span>
+                <span className="tier-count">{getProjectsByTier(tier).filter(p => !p.featured).length}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="compact-grid">
+            {otherProjects.map((project, i) => (
+              <motion.article
+                key={project.id}
+                className="project-card card-shell compact"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, delay: i * 0.05, ease: [0.32, 0.72, 0, 1] }}
+              >
+                <div className="card-core project-core">
+                  <div className="project-header">
+                    <div className="project-tier-badge">
+                      <Icon name={TIER_ICONS[project.tier] as any} size={12} weight="regular" />
+                      <span>{TIER_LABELS[project.tier]}</span>
+                    </div>
+                    <div className="project-links">
+                      {project.liveUrl && (
+                        <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className="project-link" aria-label="Live demo">
+                          <ArrowUpRight size={12} weight="regular" />
+                        </a>
+                      )}
+                      {project.repoUrl && (
+                        <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" className="project-link" aria-label="Repository">
+                          <GithubLogo size={12} weight="regular" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  <h4 className="project-name">{project.name}</h4>
+                  <p className="project-tagline">{project.tagline}</p>
+
+                  <div className="project-metrics compact">
+                    {project.metrics.slice(0, 2).map((metric, idx) => (
+                      <div key={idx} className="metric">
+                        <span className="metric-value">{metric.value}</span>
+                        <span className="metric-label">{metric.label}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="project-actions">
+                    {project.liveUrl && (
+                      <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
+                        <ArrowUpRight size={12} weight="regular" />
+                        Live
+                      </a>
+                    )}
+                    {project.repoUrl && (
+                      <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
+                        <GithubLogo size={12} weight="regular" />
+                        Code
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </motion.article>
+            ))}
+          </div>
+        </motion.div>
+      </div>
     </section>
-  )
+  );
 }
