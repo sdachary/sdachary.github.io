@@ -1,5 +1,5 @@
 /** ============================================================================
- *  ICON MAP — Type-safe icon lookup for dynamic rendering
+ *  ICON MAP - Type-safe icon lookup for dynamic rendering
  *  ============================================================================ */
 
 import {

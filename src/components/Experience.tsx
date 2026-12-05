@@ -1,5 +1,5 @@
 /** ============================================================================
- *  EXPERIENCE SECTION — Minimal, credible, scannable
+ *  EXPERIENCE SECTION - Minimal, credible, scannable
  *  ============================================================================ */
 
 import { motion } from 'motion/react';
@@ -17,7 +17,7 @@ export default function ExperienceSection({ className = '' }: Props) {
         <motion.div className="section-header" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
           <h2 id="experience-heading" className="section-title">Experience</h2>
           <p className="section-subtitle">
-            Production systems at scale — from fintech event pipelines to AI agent orchestration.
+            Production systems at scale - from fintech event pipelines to AI agent orchestration.
           </p>
         </motion.div>
 

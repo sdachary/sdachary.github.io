@@ -1,5 +1,5 @@
 /** ============================================================================
- *  FOOTER — Direct links, minimal
+ *  FOOTER - Direct links, minimal
  *  ============================================================================ */
 
 import { motion } from 'motion/react';
@@ -55,10 +55,10 @@ export default function Footer({ className = '' }: Props) {
             <motion.div className="footer-link-group" initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
               <h4>Systems I Run</h4>
               <ul>
-                <li><Code size={14} weight="regular" /> <a href="/manacitra.html" target="_blank" rel="noopener noreferrer">Manacitra — Live Infra Map</a></li>
-                <li><Database size={14} weight="regular" /> <a href="https://sadhan.vayalabs.in" target="_blank" rel="noopener noreferrer">Sadhan — AI Career Platform</a></li>
-                <li><Lightning size={14} weight="regular" /> <a href="https://github.com/sdachary/mcp-hub" target="_blank" rel="noopener noreferrer">MCP Hub — 23 Agents</a></li>
-                <li><DesktopTower size={14} weight="regular" /> <a href="https://github.com/sdachary/homelab" target="_blank" rel="noopener noreferrer">Homelab — oradb + oradev</a></li>
+                <li><Code size={14} weight="regular" /> <a href="/manacitra.html" target="_blank" rel="noopener noreferrer">Manacitra - Live Infra Map</a></li>
+                <li><Database size={14} weight="regular" /> <a href="https://sadhan.vayalabs.in" target="_blank" rel="noopener noreferrer">Sadhan - AI Career Platform</a></li>
+                <li><Lightning size={14} weight="regular" /> <a href="https://github.com/sdachary/mcp-hub" target="_blank" rel="noopener noreferrer">MCP Hub - 23 Agents</a></li>
+                <li><DesktopTower size={14} weight="regular" /> <a href="https://github.com/sdachary/homelab" target="_blank" rel="noopener noreferrer">Homelab - oradb + oradev</a></li>
               </ul>
             </motion.div>
 

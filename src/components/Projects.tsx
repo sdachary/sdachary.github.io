@@ -1,5 +1,5 @@
 /** ============================================================================
- *  PROJECTS SECTION — Portfolio Grid Pattern (Masonry)
+ *  PROJECTS SECTION - Portfolio Grid Pattern (Masonry)
  *  Hero (Name/Role) → Project Grid (Masonry) → About/Philosophy → Contact
  *  ============================================================================ */
 

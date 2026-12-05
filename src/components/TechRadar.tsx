@@ -1,5 +1,5 @@
 /** ============================================================================
- *  TECH RADAR — Hybrid: Radar chart + Categorized chips + GitHub live stats
+ *  TECH RADAR - Hybrid: Radar chart + Categorized chips + GitHub live stats
  *  ============================================================================ */
 
 import { useState, useEffect } from 'react';
@@ -83,7 +83,7 @@ export default function TechRadar({ className = '' }: Props) {
         <motion.div className="section-header" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
           <h2 id="tech-radar-heading" className="section-title">Technical Radar</h2>
           <p className="section-subtitle">
-            Depth across the stack — from bare metal to LLM orchestration. Live GitHub data below.
+            Depth across the stack - from bare metal to LLM orchestration. Live GitHub data below.
           </p>
         </motion.div>
 

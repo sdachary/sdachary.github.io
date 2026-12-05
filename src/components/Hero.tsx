@@ -1,5 +1,5 @@
 /** ============================================================================
- *  HERO SECTION — Portfolio Grid Pattern (Hero + System Map)
+ *  HERO SECTION - Portfolio Grid Pattern (Hero + System Map)
  *  ============================================================================ */
 
 import { useState } from 'react';
@@ -78,7 +78,7 @@ export default function Hero({ className = '' }: Props) {
             transition={{ duration: 0.6, delay: 0.2, ease: [0.32, 0.72, 0, 1] }}
           >
             I build and operate 25+ production services across data, AI, and infrastructure.
-            Every node in the map below is a real system — live health, real dependencies, actual traffic.
+            Every node in the map below is a real system - live health, real dependencies, actual traffic.
           </motion.p>
 
           <motion.div
@@ -109,7 +109,7 @@ export default function Hero({ className = '' }: Props) {
             transition={{ duration: 0.5, delay: 0.5 }}
           >
             <span className="status-dot status-dot-online" />
-            <span className="hero-live-text">Live infrastructure — 25 services, 6 tiers, 5-min health checks</span>
+            <span className="hero-live-text">Live infrastructure - 25 services, 6 tiers, 5-min health checks</span>
             <a href="/manacitra.html" target="_blank" rel="noopener noreferrer" className="hero-live-link">
               Explore full map <ArrowUpRight size={12} weight="regular" />
             </a>
