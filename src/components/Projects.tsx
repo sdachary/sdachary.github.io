@@ -53,7 +53,7 @@ export default function ProjectsSection({ className = '' }: Props) {
               className={`project-card card-shell ${project.featured ? 'featured' : ''}`}
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: i * 0.08, ease: [0.32, 0.72, 0, 1] }}
+              transition={{ duration: 0.5, delay: i * 0.06, ease: [0.32, 0.72, 0, 1] }}
               whileHover={{ y: -4 }}
             >
               <div className="card-core project-core">

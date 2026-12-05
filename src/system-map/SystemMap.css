@@ -156,7 +156,9 @@
   border: none;
   border-radius: var(--radius-full);
   cursor: pointer;
-  transition: all 200ms var(--ease-spring);
+  transition: color var(--duration-normal) var(--ease-spring),
+              background-color var(--duration-normal) var(--ease-spring),
+              box-shadow var(--duration-normal) var(--ease-spring);
 }
 
 .view-tab:hover {
@@ -213,7 +215,9 @@
   padding: var(--space-3);
   min-width: 180px;
   max-width: 220px;
-  transition: all 200ms var(--ease-spring);
+  transition: border-color var(--duration-normal) var(--ease-spring),
+              box-shadow var(--duration-normal) var(--ease-spring),
+              background-color var(--duration-normal) var(--ease-spring);
 }
 
 .graph-node:hover {
@@ -365,7 +369,9 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 200ms var(--ease-spring);
+  transition: color var(--duration-normal) var(--ease-spring),
+              background-color var(--duration-normal) var(--ease-spring),
+              box-shadow var(--duration-normal) var(--ease-spring);
 }
 
 .graph-btn:hover {
@@ -449,7 +455,9 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 200ms var(--ease-spring);
+  transition: color var(--duration-normal) var(--ease-spring),
+              background-color var(--duration-normal) var(--ease-spring),
+              box-shadow var(--duration-normal) var(--ease-spring);
 }
 
 .flow-btn:hover {

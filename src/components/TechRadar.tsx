@@ -121,7 +121,7 @@ export default function TechRadar({ className = '' }: Props) {
                     className="radar-skill-row"
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3, delay: i * 0.05 }}
+                    transition={{ duration: 0.3, delay: i * 0.06 }}
                   >
                     <div className="radar-skill-info">
                       <Icon name={skill.icon as any} size={14} weight="regular" style={{ color: 'var(--color-fg-muted)' }} />
@@ -166,7 +166,7 @@ export default function TechRadar({ className = '' }: Props) {
                     <h4>Top Languages</h4>
                     <div className="github-lang-list">
                       {githubStats.languages.slice(0, 8).map((lang, i) => (
-                        <motion.div key={lang.language} className="github-lang-row" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3, delay: i * 0.05 }}>
+                        <motion.div key={lang.language} className="github-lang-row" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3, delay: i * 0.06 }}>
                           <span className="github-lang-color" style={{ background: lang.color }} />
                           <span className="github-lang-name">{lang.language}</span>
                           <span className="github-lang-pct">{lang.percentage.toFixed(1)}%</span>
@@ -190,7 +190,7 @@ export default function TechRadar({ className = '' }: Props) {
                           className="github-repo-card"
                           initial={{ opacity: 0, y: 10 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.3, delay: i * 0.05 }}
+                          transition={{ duration: 0.3, delay: i * 0.06 }}
                         >
                           <div className="github-repo-info">
                             <h5>{repo.name}</h5>

@@ -29,7 +29,7 @@ export default function ExperienceSection({ className = '' }: Props) {
               className="timeline-item"
               initial={{ opacity: 0, x: -30 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, delay: i * 0.1, ease: [0.32, 0.72, 0, 1] }}
+              transition={{ duration: 0.5, delay: i * 0.06, ease: [0.32, 0.72, 0, 1] }}
             >
               <div className="timeline-marker">
                 <div className="timeline-dot" />
@@ -57,7 +57,7 @@ export default function ExperienceSection({ className = '' }: Props) {
 
                   <div className="timeline-highlights">
                     {exp.highlights.map((highlight, idx) => (
-                      <motion.div key={idx} className="timeline-highlight" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.05 }}>
+                      <motion.div key={idx} className="timeline-highlight" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.06 }}>
                         <span className="highlight-bullet" aria-hidden="true">•</span>
                         <p>{highlight}</p>
                       </motion.div>
@@ -67,7 +67,7 @@ export default function ExperienceSection({ className = '' }: Props) {
                   {exp.metrics && exp.metrics.length > 0 && (
                     <div className="timeline-metrics">
                       {exp.metrics.map((metric, idx) => (
-                        <motion.div key={idx} className="timeline-metric" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: idx * 0.05 }}>
+                        <motion.div key={idx} className="timeline-metric" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: idx * 0.06 }}>
                           <Code size={14} weight="regular" className="metric-icon" />
                           <span>{metric}</span>
                         </motion.div>

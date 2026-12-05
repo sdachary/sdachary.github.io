@@ -262,7 +262,11 @@ body {
   letter-spacing: var(--tracking-wide);
   border-radius: var(--radius-full);
   padding: var(--space-3) var(--space-6);
-  transition: all var(--duration-normal) var(--ease-spring);
+  transition: background-color var(--duration-normal) var(--ease-spring),
+              color var(--duration-normal) var(--ease-spring),
+              transform var(--duration-fast) var(--ease-spring),
+              border-color var(--duration-normal) var(--ease-spring),
+              box-shadow var(--duration-normal) var(--ease-spring);
   cursor: pointer;
   border: none;
   text-decoration: none;
@@ -486,7 +490,9 @@ body {
   border: none;
   border-radius: var(--radius-full);
   cursor: pointer;
-  transition: all var(--duration-normal) var(--ease-spring);
+  transition: color var(--duration-normal) var(--ease-spring),
+              background-color var(--duration-normal) var(--ease-spring),
+              box-shadow var(--duration-normal) var(--ease-spring);
 }
 .view-tab:hover { color: var(--color-fg); }
 .view-tab.active {
