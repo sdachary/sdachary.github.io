@@ -1,5 +1,5 @@
 /** ============================================================================
- *  HERO SECTION — System Map as centerpiece
+ *  HERO SECTION — Portfolio Grid Pattern (Hero + System Map)
  *  ============================================================================ */
 
 import { useState } from 'react';

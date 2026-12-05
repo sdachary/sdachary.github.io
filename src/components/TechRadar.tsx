@@ -13,10 +13,10 @@ import type { LanguageStat, RepoStat } from '../types';
 
 // --- Radar chart data ---
 const RADAR_QUADRANTS = [
-  { id: 'languages', label: 'Languages', icon: 'code', color: '#e86c00' },
+  { id: 'languages', label: 'Languages', icon: 'code', color: '#22c55e' },
   { id: 'infra', label: 'Infra & Data', icon: 'database', color: '#22c55e' },
-  { id: 'ai', label: 'AI & ML', icon: 'zap', color: '#f59e0b' },
-  { id: 'tools', label: 'Tools & Ops', icon: 'terminal', color: '#a855f7' },
+  { id: 'ai', label: 'AI & ML', icon: 'zap', color: '#22c55e' },
+  { id: 'tools', label: 'Tools & Ops', icon: 'terminal', color: '#22c55e' },
 ];
 
 const SKILLS_DATA = {
@@ -110,7 +110,7 @@ export default function TechRadar({ className = '' }: Props) {
               <div className="radar-visualization">
                 <RadarChart
                   skills={SKILLS_DATA[activeQuadrant as keyof typeof SKILLS_DATA]}
-                  color={RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.color || '#e86c00'}
+                  color={RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.color || '#22c55e'}
                 />
               </div>
 
@@ -132,7 +132,7 @@ export default function TechRadar({ className = '' }: Props) {
                         className="radar-skill-bar"
                         style={{
                           '--level': `${skill.level}%`,
-                          '--color': RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.color || '#e86c00',
+                          '--color': RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.color || '#22c55e',
                         } as React.CSSProperties}
                       />
                       <span className="radar-skill-meta">{skill.level}% · {skill.years}yr</span>
