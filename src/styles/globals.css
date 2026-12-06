@@ -828,13 +828,6 @@ body {
   color: var(--color-fg-subtle);
   margin-bottom: var(--space-3);
 }
-.github-lang-list { display: flex; flex-direction: column; gap: 10px; }
-.github-lang-row { display: grid; grid-template-columns: 10px 1fr auto; gap: var(--space-3); align-items: center; }
-.github-lang-color { width: 10px; height: 10px; border-radius: 2px; }
-.github-lang-name { font-size: var(--text-sm); color: var(--color-fg); }
-.github-lang-pct { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
-.github-lang-bar { grid-column: 1 / -1; height: 3px; background: var(--color-bg-hover); border-radius: 999px; overflow: hidden; }
-.github-lang-bar > div { height: 100%; border-radius: inherit; }
 /* Featured applications (GitHub card) */
 .featured-apps { display: flex; flex-direction: column; gap: var(--space-2); }
 .featured-app {
@@ -1144,7 +1137,64 @@ body {
   .radar-tab { white-space: nowrap; }
 }
 
+/* ---------- GitHub language logo rings ---------- */
+.github-logo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.github-logo-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-2) 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  transition: border-color 150ms var(--ease-gentle);
+}
+.github-logo-container:hover { border-color: var(--color-border-strong); }
+.github-logo-ring { width: 52px; height: 52px; }
+.github-logo-ring-track { fill: none; stroke: var(--color-border); stroke-width: 3; }
+.github-logo-ring-arc { fill: none; stroke-width: 3; stroke-linecap: round; }
+.github-logo-pct {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--color-fg);
+  font-variant-numeric: tabular-nums;
+}
+.github-logo-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-fg-muted);
+}
+
+/* ---------- Radar bezel motion ---------- */
+.radar-bezel {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 1 6;
+  stroke-opacity: 0.55;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radar-bezel-spin 90s linear infinite;
+}
+.radar-bezel-reverse {
+  stroke-dasharray: 2 12;
+  animation-duration: 140s;
+  animation-direction: reverse;
+}
+@keyframes radar-bezel-spin {
+  to { transform: rotate(360deg); }
+}
 /* ---------- Reduced motion additions ---------- */
 @media (prefers-reduced-motion: reduce) {
   .github-skeleton { animation: none; }
+  .radar-bezel { animation: none; }
 }

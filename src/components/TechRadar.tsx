@@ -56,6 +56,9 @@ interface Props {
   className?: string;
 }
 
+// Circumference of the GitHub ring's r=24 track — progress = dasharray offset.
+const RING_LENGTH = 2 * Math.PI * 24;
+
 // Featured applications — curated, not scraped. Live products first.
 const FEATURED_APPS = ['chitragupta', 'sampada', 'vishwakarma', 'sadhan']
   .map(id => PROJECTS.find(p => p.id === id)!)
@@ -172,17 +175,35 @@ export default function TechRadar({ className = '' }: Props) {
               {githubStats && githubStats.languages.length > 0 ? (
                 <div className="github-languages">
                   <h4>Languages by bytes — GitHub</h4>
-                  <div className="github-lang-list">
-                    {githubStats.languages.slice(0, 6).map((lang) => (
-                      <div key={lang.language} className="github-lang-row">
-                        <span className="github-lang-color" style={{ background: lang.color }} />
-                        <span className="github-lang-name">{lang.language}</span>
-                        <span className="github-lang-pct">{lang.percentage.toFixed(1)}%</span>
-                        <div className="github-lang-bar">
-                          <div style={{ width: `${Math.min(100, lang.percentage)}%`, background: lang.color }} />
+                  <div className="github-logo-grid">
+                    {githubStats.languages.slice(0, 6).map((lang) => {
+                      const pct = Math.min(100, lang.percentage);
+                      return (
+                        <div
+                          key={lang.language}
+                          className="github-logo-container"
+                          title={`${lang.language} — ${lang.percentage.toFixed(1)}% of committed bytes`}
+                        >
+                          <svg className="github-logo-ring" viewBox="0 0 56 56" aria-hidden="true">
+                            <circle className="github-logo-ring-track" cx="28" cy="28" r="24" />
+                            <circle
+                              className="github-logo-ring-arc"
+                              cx="28"
+                              cy="28"
+                              r="24"
+                              stroke={lang.color}
+                              strokeDasharray={RING_LENGTH}
+                              strokeDashoffset={RING_LENGTH * (1 - pct / 100)}
+                              transform="rotate(-90 28 28)"
+                            />
+                            <text className="github-logo-pct" x="28" y="28" textAnchor="middle" dominantBaseline="central">
+                              {Math.round(lang.percentage)}%
+                            </text>
+                          </svg>
+                          <span className="github-logo-name">{lang.language}</span>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               ) : (
@@ -277,6 +298,12 @@ function RadarChart({ skills, color }: { skills: typeof SKILLS_DATA.languages; c
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </radialGradient>
       </defs>
+
+      {/* Slow-rotating bezel — subtle radar motion, paused for reduced-motion */}
+      <g transform={`translate(${center} ${center})`}>
+        <circle className="radar-bezel" r={radius + 6} />
+        <circle className="radar-bezel radar-bezel-reverse" r={radius + 11} />
+      </g>
 
       {/* Grid circles */}
       {[20, 40, 60, 80, 100].map(level => (

@@ -119,7 +119,7 @@ export default function SystemMap({
             <button
               key={id}
               className={`view-tab ${view === id ? 'active' : ''}`}
-              onClick={() => { setView(id); setSelectedServiceId(null); setDrawerOpen(false); }}
+              onClick={e => { e.preventDefault(); setView(id); setSelectedServiceId(null); setDrawerOpen(false); }}
               role="tab"
               aria-selected={view === id}
               aria-controls={`view-panel-${id}`}
