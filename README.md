@@ -6,9 +6,8 @@
 
 | Path | Content |
 |------|---------|
-| `/` | Homepage SPA — Hero, About, Experience, Projects, Mānacitra embed (iframe), Contact, legal footer links |
-| `/manacitra.html` | Mānacitra infrastructure map — a **real 3D model** (three.js — drag to orbit, scroll to zoom, click a jack to trace its cords) with each service's **name and brand logo or type-glyph screen-printed onto the panel**, each **tier slab tinted from its zone colour**, and **per-bay trim bars plus floor stripes under each tier also tinted so the desk reads as five coloured regions**, and a **2D tier map** (five labelled tiers, one labelled curve per connection, drafted with real `world.mjs` dimensions — `PITCH_X`/`PANEL`/`ROW_Z`/`HOLE_PITCH`, schematic/not-to-scale); every block carries an icon so services are easy to tell apart, and lamp state = health; embedded on the homepage |
-| `/floweditor.html` | Internal React Flow editor for the map (admin only, no public link) |
+| `/` | Homepage SPA — Hero (embeds the System Map), Technical Radar, Selected Work, Trajectory, Footer, legal links |
+| `/manacitra.html` | Standalone infrastructure map — the same `SystemMap` component the Hero embeds, with three views: **Architecture** (SVG tier columns, one labelled curve per connection, zone-tinted pads), **Graph** (React Flow force-directed topology with search), **Flow** (canvas-animated request paths). Click any service for a detail drawer; health polls every 30 s |
 | `/privacy.html` | DPDP privacy notice |
 | `/terms.html` | Terms of Service |
 
@@ -37,7 +36,7 @@ npm run dev
 | Command | Action |
 |---------|--------|
 | `npm run dev` | Local dev server |
-| `npm run build` | Production build (Vite multi-page: `index` + `manacitra` + `floweditor`) |
+| `npm run build` | Production build (Vite multi-page: `index` + `manacitra`) |
 | `npm run lint` | ESLint check |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint:manacitra` | Validate `public/manacitra/data.json` shape |

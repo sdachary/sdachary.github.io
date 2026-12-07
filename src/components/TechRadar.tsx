@@ -67,6 +67,7 @@ const FEATURED_APPS = ['chitragupta', 'sampada', 'vishwakarma', 'sadhan']
 export default function TechRadar({ className = '' }: Props) {
   const [githubStats, setGithubStats] = useState<{ languages: LanguageStat[] } | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<string>('languages');
+  const activeQuadrantColor = RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.color ?? RADAR_QUADRANTS[0].color;
 
   // Fetch GitHub stats (via worker or direct API)
   useEffect(() => {
@@ -122,7 +123,7 @@ export default function TechRadar({ className = '' }: Props) {
               <div className="radar-visualization">
                 <RadarChart
                   skills={SKILLS_DATA[activeQuadrant as keyof typeof SKILLS_DATA]}
-                  color={RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.color || '#22c55e'}
+                  color={activeQuadrantColor}
                 />
               </div>
 
@@ -144,7 +145,7 @@ export default function TechRadar({ className = '' }: Props) {
                         className="radar-skill-bar"
                         style={{
                           '--level': `${skill.level}%`,
-                          '--color': RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.color || '#22c55e',
+                          '--color': activeQuadrantColor,
                         } as React.CSSProperties}
                       />
                       <span className="radar-skill-meta">{skill.level}% · {skill.years}yr</span>
@@ -291,7 +292,9 @@ function RadarChart({ skills, color }: { skills: typeof SKILLS_DATA.languages; c
   });
 
   return (
-    <svg viewBox="0 0 300 300" className="radar-svg" role="img" aria-label="Skill radar chart">
+    // viewBox has a margin on all sides: axis labels sit at radius+28 from a
+    // 150,150 centre, so a 0 0 300 300 box clips them at the top and right.
+    <svg viewBox="-40 -40 380 380" className="radar-svg" role="img" aria-label="Skill radar chart">
       <defs>
         <radialGradient id="radar-gradient" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor={color} stopOpacity="0.15" />

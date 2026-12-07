@@ -1,7 +1,7 @@
 /** ============================================================================
  *  SYSTEM MAP — Main Component
- *  Three-view system: Architecture (default), Graph, Flow
- *  Lazy-loads Graph and Flow views
+ *  Two-view system: Flow (default), Graph
+ *  Lazy-loads the Graph view only
  *  ============================================================================ */
 
 import { useState, useEffect, Suspense, lazy } from 'react';
@@ -14,27 +14,24 @@ import {
 import { Icon } from '../components/IconMap';
 import type { Service, HealthStatus } from '../types';
 import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
-import SystemMapArchitecture from './SystemMapArchitecture';
+import SystemMapFlow from './SystemMapFlow';
 import { apiUrl } from '../config/api';
 import './SystemMap.css';
 
-// --- Lazy load heavy views ---
+// --- Lazy load the heavier view ---
 const SystemMapGraph = lazy(() => import('./SystemMapGraph').then(m => ({ default: m.default })));
-const SystemMapFlow = lazy(() => import('./SystemMapFlow').then(m => ({ default: m.default })));
 
-type ViewMode = 'architecture' | 'graph' | 'flow';
+type ViewMode = 'flow' | 'graph';
 
 interface Props {
   className?: string;
   initialView?: ViewMode;
-  compact?: boolean;
   onServiceSelect?: (service: Service, health: HealthStatus | undefined) => void;
 }
 
 export default function SystemMap({
   className = '',
-  initialView = 'architecture',
-  compact = false,
+  initialView = 'flow',
   onServiceSelect,
 }: Props) {
   const [view, setView] = useState<ViewMode>(initialView);
@@ -71,15 +68,7 @@ export default function SystemMap({
     setHoveredServiceId(serviceId);
   };
 
-  const currentView = view === 'architecture' ? (
-    <SystemMapArchitecture
-      onServiceClick={handleServiceClick}
-      selectedServiceId={selectedServiceId}
-      hoveredServiceId={hoveredServiceId}
-      onHover={handleHover}
-      viewMode={compact ? 'compact' : 'full'}
-    />
-  ) : view === 'graph' ? (
+  const currentView = view === 'graph' ? (
     <Suspense fallback={<div className="system-map__loading">Loading topology…</div>}>
       <SystemMapGraph
         onServiceClick={handleServiceClick}
@@ -89,16 +78,13 @@ export default function SystemMap({
       />
     </Suspense>
   ) : (
-    <Suspense fallback={<div className="system-map__loading">Loading flows…</div>}>
-      <SystemMapFlow onServiceClick={handleServiceClick} />
-    </Suspense>
+    <SystemMapFlow onServiceClick={handleServiceClick} />
   );
 
   // View tabs
   const VIEWS: Array<{ id: ViewMode; label: string; icon: string }> = [
-    { id: 'architecture', label: 'Architecture', icon: 'stack' },
-    { id: 'graph', label: 'Graph', icon: 'gitbranch' },
     { id: 'flow', label: 'Flow', icon: 'zap' },
+    { id: 'graph', label: 'Graph', icon: 'gitbranch' },
   ];
 
   // Selected service detail
@@ -112,9 +98,11 @@ export default function SystemMap({
         <AnimatePresence mode="wait">
           {currentView}
         </AnimatePresence>
+      </div>
 
-        {/* View tabs */}
-        <div className="view-tabs" role="tablist">
+      {/* View tabs — in the footer strip, clear of the canvas */}
+      <div className="system-map-footer">
+        <div className="view-tabs" role="tablist" aria-label="Map view">
           {VIEWS.map(({ id, label, icon }) => (
             <button
               key={id}

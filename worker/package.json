@@ -1,5 +1,5 @@
 {
-  "name": "portfolio-contact-worker",
+  "name": "portfolio-worker",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",

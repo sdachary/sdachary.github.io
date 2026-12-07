@@ -11,78 +11,6 @@
   overflow: hidden;
 }
 
-/* Architecture SVG scales to container width; min-width keeps labels legible on phones */
-.system-map--architecture { overflow-x: auto; }
-.system-map__svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-@media (max-width: 768px) {
-  .system-map--architecture .system-map__svg { min-width: 900px; }
-}
-
-/* Tier */
-.system-map__tier-bg {
-  transition: stroke-opacity 200ms var(--ease-gentle);
-}
-
-.system-map__tier:hover .system-map__tier-bg {
-  stroke-opacity: 0.5;
-}
-
-.system-map__tier-label text {
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* Connections */
-.system-map__connection {
-  transition: stroke 200ms var(--ease-gentle),
-              stroke-width 200ms var(--ease-gentle),
-              stroke-opacity 200ms var(--ease-gentle),
-              filter 200ms var(--ease-gentle);
-}
-
-.system-map__connection--active {
-  filter: drop-shadow(0 0 8px var(--color-accent)) drop-shadow(0 0 16px var(--color-accent));
-}
-
-.system-map__connection--warm {
-  filter: drop-shadow(0 0 4px var(--color-accent));
-}
-
-.system-map__connection-label {
-  pointer-events: none;
-  user-select: none;
-}
-
-/* Services */
-.system-map__service {
-  transition: transform 150ms var(--ease-spring), filter 150ms var(--ease-spring);
-}
-
-.system-map__service--selected {
-  z-index: 10;
-}
-
-.system-map__service--hovered {
-  z-index: 5;
-}
-
-.system-map__service:hover {
-  transform: translateY(-2px);
-}
-
-.system-map__service-name {
-  pointer-events: none;
-  user-select: none;
-}
-
-.system-map__status-dot {
-  filter: drop-shadow(0 0 4px currentColor);
-}
-
 /* Compact badge */
 .system-map__compact-badge {
   position: absolute;
@@ -140,6 +68,15 @@
 }
 
 /* View tabs */
+.system-map-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
 .view-tabs {
   display: inline-flex;
   background: var(--color-bg-elevated);
@@ -178,14 +115,9 @@
 
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .system-map__connection,
-  .system-map__service,
   .system-map__drawer-panel,
   .view-tab {
     transition-duration: 0.01ms !important;
-  }
-  .system-map__service:hover {
-    transform: none;
   }
 }
 
@@ -202,6 +134,16 @@
 }
 
 /* Graph view specifics */
+/* A definite height (not min-height) — React Flow's renderer is
+   height:100%, and a percentage against an auto height collapses to 0. */
+.system-map--graph {
+  height: 560px;
+}
+
+.graph-canvas-wrap {
+  position: relative;
+  height: 100%;
+}
 .graph-loading {
   display: flex;
   align-items: center;
@@ -228,6 +170,62 @@
 .graph-node:hover {
   border-color: var(--tier-color);
   box-shadow: var(--shadow-md);
+}
+
+/* Tier band — a faint ground behind each tier so the graph reads as tiers */
+.graph-tier-band {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1px solid color-mix(in srgb, var(--tier-color) 22%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--tier-color) 4%, transparent);
+  pointer-events: none;
+}
+
+.graph-tier-band-label {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-widest);
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--tier-color) 78%, var(--color-fg));
+}
+
+.graph-tier-band-sub {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  margin-left: 0;
+  padding-left: 0;
+  font-size: 9px;
+  color: var(--color-fg-subtle);
+}
+
+/* Edge label — the protocol on a highlighted hop */
+.graph-edge-label {
+  position: absolute;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-accent);
+  background: var(--color-bg-elevated);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  border-radius: var(--radius-full);
+  padding: 1px 6px;
+  white-space: nowrap;
+  z-index: 10;
+}
+
+.graph-edge-label--on-path {
+  font-weight: 600;
+  border-style: solid;
 }
 
 .graph-node-content {
@@ -298,13 +296,13 @@
 
 .graph-toolbar {
   position: absolute;
-  top: 16px;
-  left: 16px;
-  right: 16px;
+  top: 12px;
+  left: 12px;
+  right: 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   z-index: 10;
   pointer-events: none;
 }
@@ -387,17 +385,21 @@
 
 .graph-legend {
   position: absolute;
-  bottom: 16px;
-  left: 16px;
+  bottom: 12px;
+  left: 12px;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--color-bg-elevated);
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--color-bg-elevated) 92%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   z-index: 10;
   pointer-events: auto;
+  /* Sit clear of React Flow's own zoom controls, which are pinned bottom-left. */
+  margin-left: calc(var(--rf-controls-width, 28px) + var(--space-3));
 }
 
 .graph-legend-item {
@@ -421,16 +423,19 @@
   margin: var(--space-1) 0;
 }
 
-/* Flow view specifics */
+/* Flow view specifics — canvas on top, chrome below it, so nothing
+   floats over the diagram. */
 .system-map--flow {
-  aspect-ratio: 1600 / 900;
-  min-height: 480px;
-  background: var(--color-bg-elevated);
+  display: flex;
+  flex-direction: column;
 }
 
 .flow-canvas-wrap {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  aspect-ratio: 1600 / 900;
+  min-height: 420px;
+  flex: 1 1 auto;
+  background: var(--color-bg-elevated);
 }
 
 .flow-canvas {
@@ -441,16 +446,14 @@
 }
 
 .flow-controls {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  right: 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-4);
-  z-index: 10;
-  pointer-events: none;
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
 }
 
 .flow-controls-left,
@@ -548,15 +551,12 @@
 }
 
 .flow-legend {
-  position: absolute;
-  bottom: 12px;
-  left: 16px;
-  right: 16px;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  z-index: 10;
-  pointer-events: auto;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
 }
 
 .flow-legend-item {
@@ -801,6 +801,19 @@
 
   .graph-search-input {
     width: 100%;
+  }
+
+  .system-map--graph {
+    /* On mobile the legend goes static and stacks below the canvas, so the
+       pane must grow by the legend's height — at a fixed 560px the legend was
+       clipped 52px past the bottom edge. */
+    height: auto;
+  }
+
+  .graph-canvas-wrap {
+    /* definite height: React Flow's renderer is height:100% and collapses
+       against an auto parent */
+    height: 460px;
   }
 
   .graph-legend {
