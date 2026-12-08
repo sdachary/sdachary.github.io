@@ -39,6 +39,8 @@ export interface FlowLayout {
   pills: PillRect[];
   pillById: Map<string, PillRect>;
   tiers: TierBand[];
+  width: number;
+  height: number;
 }
 
 interface TierLike {
@@ -46,7 +48,9 @@ interface TierLike {
   services: Array<{ id: string }>;
 }
 
-export function computeFlowLayout(zones: TierLike[]): FlowLayout {
+export function computeFlowLayout(zones: TierLike[], box: { width: number; height: number }): FlowLayout {
+  const width = box.width || VW;
+  const height = box.height || VH;
   const pills: PillRect[] = [];
   const pillById = new Map<string, PillRect>();
   const tiers: TierBand[] = [];
@@ -57,7 +61,7 @@ export function computeFlowLayout(zones: TierLike[]): FlowLayout {
 
     const n = zone.services.length;
     const totalWidth = n * PILL_W + (n - 1) * PILL_GAP;
-    const startX = (VW - totalWidth) / 2;
+    const startX = (width - totalWidth) / 2;
     const y = bandY + LABEL_H + (TIER_H - LABEL_H - PILL_H) / 2;
 
     zone.services.forEach((service, i) => {
@@ -77,7 +81,7 @@ export function computeFlowLayout(zones: TierLike[]): FlowLayout {
     });
   });
 
-  return { pills, pillById, tiers };
+  return { pills, pillById, tiers, width, height };
 }
 
 /** Critically-damped bezier sample for a connection between two pills. */

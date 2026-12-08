@@ -1,8 +1,10 @@
 /** ============================================================================
- *  TECH RADAR - Hybrid: Radar chart + Categorized chips + GitHub live stats
+ *  TECH RADAR - Motion-led radial rings + GitHub live stats
+ *  Replaces the pentagon radar with animated rings: level legible at frame 0,
+ *  motion adds life without being the only carrier of meaning.
  *  ============================================================================ */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowUpRight,
@@ -56,17 +58,80 @@ interface Props {
   className?: string;
 }
 
-// Circumference of the GitHub ring's r=24 track — progress = dasharray offset.
 const RING_LENGTH = 2 * Math.PI * 24;
 
-// Featured applications — curated, not scraped. Live products first.
 const FEATURED_APPS = ['chitragupta', 'sampada', 'vishwakarma', 'sadhan']
   .map(id => PROJECTS.find(p => p.id === id)!)
   .filter(Boolean);
 
+interface SkillRingProps {
+  skill: { name: string; level: number; years: number; icon: string };
+  color: string;
+  index: number;
+  isVisible: boolean;
+}
+
+/** A single radial ring: level is legible at rest, motion is a courtesy. */
+function SkillRing({ skill, color, index, isVisible }: SkillRingProps) {
+  const prefersReduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const radius = 24;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference * (1 - skill.level / 100);
+  const center = 36;
+
+  const ariaLabel = `${skill.name}: ${skill.level}% proficiency, ${skill.years} years`;
+
+  return (
+    <div
+      className="skill-ring"
+      role="img"
+      aria-label={ariaLabel}
+      style={{ '--ring-color': color, '--ring-offset': offset } as React.CSSProperties}
+    >
+      <motion.svg
+        viewBox="0 0 72 72"
+        className="skill-ring-svg"
+        aria-hidden="true"
+        initial={false}
+        animate={isVisible && !prefersReduced ? { rotate: [-90, -90] } : {}}
+      >
+        <circle
+          className="skill-ring-track"
+          cx={center}
+          cy={center}
+          r={radius}
+          stroke="var(--color-border)"
+          strokeWidth={3}
+          fill="none"
+        />
+        <motion.circle
+          className="skill-ring-progress"
+          cx={center}
+          cy={center}
+          r={radius}
+          stroke="var(--ring-color)"
+          strokeWidth={3}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          initial={{ strokeDashoffset: circumference }}
+          animate={isVisible && !prefersReduced ? { strokeDashoffset: offset } : { strokeDashoffset: offset }}
+          transition={{ duration: 0.8, delay: index * 0.08, ease: [0.32, 0.72, 0, 1] }}
+        />
+      </motion.svg>
+      <div className="skill-ring-label">
+        <Icon name={skill.icon as any} size={13} weight="regular" aria-hidden="true" />
+        <span className="skill-ring-name">{skill.name}</span>
+        <span className="skill-ring-level">{skill.level}%</span>
+      </div>
+    </div>
+  );
+}
+
 export default function TechRadar({ className = '' }: Props) {
   const [githubStats, setGithubStats] = useState<{ languages: LanguageStat[] } | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<string>('languages');
+  const [quadrantVisible, setQuadrantVisible] = useState(false);
   const activeQuadrantColor = RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.color ?? RADAR_QUADRANTS[0].color;
 
   // Fetch GitHub stats (via worker or direct API)
@@ -85,6 +150,18 @@ export default function TechRadar({ className = '' }: Props) {
     fetchStats();
   }, []);
 
+  // Stagger-in trigger when quadrant changes
+  useEffect(() => {
+    setQuadrantVisible(false);
+    const t = setTimeout(() => setQuadrantVisible(true), 30);
+    return () => clearTimeout(t);
+  }, [activeQuadrant]);
+
+  const skills = useMemo(
+    () => SKILLS_DATA[activeQuadrant as keyof typeof SKILLS_DATA],
+    [activeQuadrant]
+  );
+
   return (
     <section id="tech-radar" className={`section tech-radar ${className}`} aria-labelledby="tech-radar-heading">
       <div className="container-wide">
@@ -97,7 +174,7 @@ export default function TechRadar({ className = '' }: Props) {
         </motion.div>
 
         <div className="tech-radar-grid">
-          {/* Left: Radar Chart */}
+          {/* Left: Radial Rings Visualization */}
           <motion.div className="radar-card card-shell" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
             <div className="card-core radar-core">
               <div className="radar-header">
@@ -120,15 +197,20 @@ export default function TechRadar({ className = '' }: Props) {
                 </div>
               </div>
 
-              <div className="radar-visualization">
-                <RadarChart
-                  skills={SKILLS_DATA[activeQuadrant as keyof typeof SKILLS_DATA]}
-                  color={activeQuadrantColor}
-                />
+              <div className="radar-visualization" role="img" aria-label={`Skill ring visualization for ${RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.label}. Each ring fills to the skill level; hover for years of experience.`}>
+                {skills.map((skill, i) => (
+                  <SkillRing
+                    key={skill.name}
+                    skill={skill}
+                    color={activeQuadrantColor}
+                    index={i}
+                    isVisible={quadrantVisible}
+                  />
+                ))}
               </div>
 
               <div className="radar-skills-list">
-                {SKILLS_DATA[activeQuadrant as keyof typeof SKILLS_DATA].map((skill, i) => (
+                {skills.map((skill, i) => (
                   <motion.div
                     key={skill.name}
                     className="radar-skill-row"
@@ -239,153 +321,7 @@ export default function TechRadar({ className = '' }: Props) {
             </div>
           </motion.div>
         </div>
-
-        {/* Categorized Chips - Full Width */}
-        <motion.div className="chips-section" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ transitionDelay: '200ms' }}>
-          <h3>All Technologies</h3>
-          <div className="chips-grid">
-            {Object.entries(SKILLS_DATA).map(([category, skills]) => {
-              const quadrant = RADAR_QUADRANTS.find(q => q.id === category);
-              return (
-                <div key={category} className="chip-category">
-                  <div className="chip-category-header">
-                    <Icon name={quadrant?.icon as any} size={14} weight="regular" style={{ color: quadrant?.color }} aria-hidden="true" />
-                    <h4>{quadrant?.label}</h4>
-                  </div>
-                  <div className="chip-list">
-                    {skills.map(skill => (
-                      <span
-                        key={skill.name}
-                        className="chip"
-                        style={{ '--chip-color': quadrant?.color } as React.CSSProperties}
-                      >
-                        {skill.name}
-                        <span className="chip-level" style={{ background: quadrant?.color }}>{skill.level}%</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </motion.div>
       </div>
     </section>
-  );
-}
-
-// Radar Chart Component (SVG-based)
-function RadarChart({ skills, color }: { skills: typeof SKILLS_DATA.languages; color: string }) {
-  const count = skills.length;
-  const radius = 120;
-  const center = 150;
-
-  // Generate polygon points for each level
-  const polygons = [20, 40, 60, 80, 100].map(level => {
-    return skills
-      .map((_, i) => {
-        const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-        const r = (level / 100) * radius;
-        return `${center + r * Math.cos(angle)} ${center + r * Math.sin(angle)}`;
-      })
-      .join(' ');
-  });
-
-  return (
-    // viewBox has a margin on all sides: axis labels sit at radius+28 from a
-    // 150,150 centre, so a 0 0 300 300 box clips them at the top and right.
-    <svg viewBox="-40 -40 380 380" className="radar-svg" role="img" aria-label="Skill radar chart">
-      <defs>
-        <radialGradient id="radar-gradient" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={color} stopOpacity="0.15" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {/* Slow-rotating bezel — subtle radar motion, paused for reduced-motion */}
-      <g transform={`translate(${center} ${center})`}>
-        <circle className="radar-bezel" r={radius + 6} />
-        <circle className="radar-bezel radar-bezel-reverse" r={radius + 11} />
-      </g>
-
-      {/* Grid circles */}
-      {[20, 40, 60, 80, 100].map(level => (
-        <circle
-          key={level}
-          cx={center}
-          cy={center}
-          r={(level / 100) * radius}
-          fill="none"
-          stroke="var(--color-border)"
-          strokeWidth={0.5}
-        />
-      ))}
-
-      {/* Axis lines */}
-      {skills.map((_, i) => {
-        const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-        return (
-          <line
-            key={i}
-            x1={center}
-            y1={center}
-            x2={center + radius * Math.cos(angle)}
-            y2={center + radius * Math.sin(angle)}
-            stroke="var(--color-border)"
-            strokeWidth={0.5}
-          />
-        );
-      })}
-
-      {/* Skill labels on axes */}
-      {skills.map((skill, i) => {
-        const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-        const labelRadius = radius + 28;
-        const x = center + labelRadius * Math.cos(angle);
-        const y = center + labelRadius * Math.sin(angle);
-        return (
-          <text
-            key={skill.name}
-            x={x}
-            y={y}
-            textAnchor={angle > -Math.PI / 2 && angle < Math.PI / 2 ? 'start' : 'end'}
-            dominantBaseline="middle"
-            fill="var(--color-fg-muted)"
-            fontFamily="var(--font-mono)"
-            fontSize={10}
-            transform={`rotate(${angle * 180 / Math.PI + 90} ${x} ${y})`}
-          >
-            {skill.name}
-          </text>
-        );
-      })}
-
-      {/* Skill polygons */}
-      {polygons.map((points, levelIdx) => (
-        <polygon
-          key={levelIdx}
-          points={points}
-          fill={levelIdx === 4 ? 'url(#radar-gradient)' : 'none'}
-          stroke={levelIdx === 4 ? color : 'var(--color-border)'}
-          strokeWidth={levelIdx === 4 ? 2 : 0.5}
-          strokeOpacity={levelIdx === 4 ? 1 : 0.3}
-          strokeDasharray={levelIdx === 4 ? 'none' : '4 4'}
-        />
-      ))}
-
-      {/* Current skill values */}
-      {skills.map((skill, i) => {
-        const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-        const r = (skill.level / 100) * radius;
-        const x = center + r * Math.cos(angle);
-        const y = center + r * Math.sin(angle);
-        return (
-          <g key={skill.name}>
-            <circle cx={x} cy={y} r={5} fill={color} stroke="var(--color-bg)" strokeWidth={2} />
-            <circle cx={x} cy={y} r={8} fill="none" stroke={color} strokeWidth={1} strokeOpacity={0.3} />
-          </g>
-        );
-      })}
-    </svg>
   );
 }

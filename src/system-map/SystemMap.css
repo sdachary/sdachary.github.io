@@ -1,12 +1,25 @@
 /* ============================================================================
    SYSTEM MAP — Shared Styles
+
+   The map is a dark console dropped into the warm-paper page: one dark stage
+   for both views, so switching Flow <-> Graph never changes the card's size
+   (a resize mid-page shifts the scroll position) and the diagram reads as an
+   instrument rather than another white box.
    ============================================================================ */
 
 .system-map {
   position: relative;
   width: 100%;
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
+  --map-bg: #14120F;
+  --map-panel: rgba(237, 234, 228, 0.05);
+  --map-panel-strong: rgba(237, 234, 228, 0.09);
+  --map-line: rgba(237, 234, 228, 0.13);
+  --map-line-strong: rgba(237, 234, 228, 0.22);
+  --map-text: #EDEAE4;
+  --map-muted: #A8A29E;
+  --map-accent: #E8734A;
+  background: var(--map-bg);
+  border: 1px solid var(--map-line);
   border-radius: var(--radius-2xl);
   overflow: hidden;
 }
@@ -134,15 +147,19 @@
 }
 
 /* Graph view specifics */
-/* A definite height (not min-height) — React Flow's renderer is
-   height:100%, and a percentage against an auto height collapses to 0. */
+/* The stage owns the height (see .system-map-container): React Flow's
+   renderer is height:100%, and a percentage against an auto height
+   collapses to 0. */
 .system-map--graph {
-  height: 560px;
+  display: flex;
+  flex-direction: column;
 }
 
 .graph-canvas-wrap {
   position: relative;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--map-bg);
 }
 .graph-loading {
   display: flex;
@@ -150,59 +167,145 @@
   justify-content: center;
   height: 100%;
   min-height: 400px;
-  color: var(--color-fg-muted);
+  color: var(--map-muted);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
 
-.graph-node {
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
-  min-width: 180px;
-  max-width: 220px;
-  transition: border-color var(--duration-normal) var(--ease-spring),
-              box-shadow var(--duration-normal) var(--ease-spring),
-              background-color var(--duration-normal) var(--ease-spring);
-}
-
-.graph-node:hover {
-  border-color: var(--tier-color);
-  box-shadow: var(--shadow-md);
-}
-
-/* Tier band — a faint ground behind each tier so the graph reads as tiers */
-.graph-tier-band {
+/* A service is an orb: a lit disc with a glyph, its name underneath.
+   Not a card — the graph should read as a network at a glance. */
+.graph-orb {
   position: relative;
-  width: 100%;
-  height: 100%;
-  border: 1px solid color-mix(in srgb, var(--tier-color) 22%, transparent);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--tier-color) 4%, transparent);
-  pointer-events: none;
+  width: 132px;
+  height: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
 }
 
-.graph-tier-band-label {
+.graph-orb-glyph {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--map-text);
+  background: rgba(237, 234, 228, 0.05);
+  border: 1px solid var(--map-line-strong);
+  box-shadow: 0 0 0 7px var(--map-bg);
+  transition: border-color var(--duration-normal) var(--ease-gentle),
+              color var(--duration-normal) var(--ease-gentle),
+              box-shadow var(--duration-normal) var(--ease-gentle),
+              transform var(--duration-normal) var(--ease-gentle);
+}
+
+.graph-orb:hover .graph-orb-glyph,
+.graph-orb:focus-within .graph-orb-glyph {
+  color: var(--map-accent);
+  border-color: var(--map-accent);
+  box-shadow: 0 0 0 7px var(--map-bg), 0 0 26px rgba(232, 122, 78, 0.35);
+  transform: translateY(-2px);
+}
+
+.graph-orb-dot {
   position: absolute;
-  top: 8px;
-  left: 12px;
+  top: 40px;
+  left: 50%;
+  margin-left: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--map-bg);
+}
+
+.graph-orb--online .graph-orb-dot { background: #34D399; }
+.graph-orb--offline .graph-orb-dot { background: #F87171; }
+.graph-orb--unknown .graph-orb-dot { background: #FBBF24; }
+
+.graph-orb-label {
+  margin-top: 10px;
+  max-width: 112px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--map-text);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph-orb-type {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--map-muted);
+}
+
+/* React Flow needs a handle on both ends to draw an edge; the orbs draw
+   their own curve, so the handles stay invisible. */
+.graph-orb-handle {
+  width: 1px;
+  height: 1px;
+  min-width: 1px;
+  min-height: 1px;
+  border: none;
+  background: transparent;
+  opacity: 0;
+}
+
+/* Cluster caption */
+.graph-cluster-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 260px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: rgba(20, 18, 15, 0.78);
+  border: 1px solid var(--map-line);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.graph-cluster-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--map-muted);
+  background: rgba(237, 234, 228, 0.07);
+  flex: none;
+}
+
+.graph-cluster-name {
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 600;
   letter-spacing: var(--tracking-widest);
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--tier-color) 78%, var(--color-fg));
+  color: var(--map-text);
 }
 
-.graph-tier-band-sub {
-  position: absolute;
-  top: 8px;
-  left: 12px;
-  margin-left: 0;
-  padding-left: 0;
+.graph-cluster-sub {
+  font-family: var(--font-mono);
   font-size: 9px;
-  color: var(--color-fg-subtle);
+  color: var(--map-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Soft disc behind a cluster */
+.graph-cluster-halo {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(237, 234, 228, 0.055), rgba(237, 234, 228, 0) 68%);
 }
 
 /* Edge label — the protocol on a highlighted hop */
@@ -214,9 +317,9 @@
   font-weight: 500;
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
-  color: var(--color-accent);
-  background: var(--color-bg-elevated);
-  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  color: var(--map-accent);
+  background: #100E0C;
+  border: 1px solid rgba(232, 122, 78, 0.35);
   border-radius: var(--radius-full);
   padding: 1px 6px;
   white-space: nowrap;
@@ -226,6 +329,46 @@
 .graph-edge-label--on-path {
   font-weight: 600;
   border-style: solid;
+}
+
+/* React Flow's own chrome, themed for the dark console */
+.system-map--graph .react-flow__controls {
+  box-shadow: none;
+  border: 1px solid var(--map-line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.system-map--graph .react-flow__controls-button {
+  background: rgba(20, 18, 15, 0.86);
+  border-bottom: 1px solid var(--map-line);
+  color: var(--map-text);
+  fill: var(--map-text);
+  width: 26px;
+  height: 26px;
+}
+
+.system-map--graph .react-flow__controls-button:hover {
+  background: rgba(237, 234, 228, 0.12);
+}
+
+.system-map--graph .react-flow__minimap {
+  background: rgba(20, 18, 15, 0.86);
+  border: 1px solid var(--map-line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.system-map--graph .react-flow__attribution {
+  display: none;
+}
+
+.system-map--graph .react-flow__node {
+  cursor: pointer;
+}
+
+.system-map--graph .react-flow__edge-path {
+  transition: stroke 200ms;
 }
 
 .graph-node-content {
@@ -432,10 +575,9 @@
 
 .flow-canvas-wrap {
   position: relative;
-  aspect-ratio: 1600 / 900;
-  min-height: 420px;
   flex: 1 1 auto;
-  background: var(--color-bg-elevated);
+  background: var(--map-bg);
+  overflow: hidden;
 }
 
 .flow-canvas {
@@ -445,6 +587,139 @@
   outline: none;
 }
 
+/* Chips and zone labels live in the DOM above the canvas: real buttons,
+   real focus rings, real icons. */
+.flow-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.flow-zone {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  white-space: nowrap;
+  color: var(--map-muted);
+}
+
+.flow-zone-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  color: var(--map-text);
+  background: rgba(237, 234, 228, 0.08);
+  border: 1px solid var(--map-line);
+  flex: none;
+}
+
+.flow-zone-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-widest);
+  text-transform: uppercase;
+  color: var(--map-text);
+}
+
+.flow-zone-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--map-muted);
+  opacity: 0.8;
+}
+
+.flow-node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--map-line);
+  background: rgba(237, 234, 228, 0.045);
+  color: var(--map-text);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  overflow: hidden;
+  transition: border-color var(--duration-normal) var(--ease-gentle),
+              background-color var(--duration-normal) var(--ease-gentle),
+              transform var(--duration-normal) var(--ease-gentle);
+}
+
+.flow-node:hover,
+.flow-node:focus-visible {
+  border-color: var(--map-accent);
+  background: rgba(237, 234, 228, 0.09);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.flow-node:focus-visible {
+  box-shadow: 0 0 0 2px rgba(232, 122, 78, 0.45);
+}
+
+.flow-node-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--map-muted);
+  background: rgba(237, 234, 228, 0.07);
+  flex: none.
+}
+
+.flow-node:hover .flow-node-icon,
+.flow-node:focus-visible .flow-node-icon {
+  color: var(--map-accent);
+}
+
+.flow-node-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.flow-node-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--map-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flow-node-type {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--map-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flow-node-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  margin-left: auto;
+  flex: none;
+  box-shadow: 0 0 6px currentColor;
+}
+
 .flow-controls {
   display: flex;
   justify-content: space-between;
@@ -452,8 +727,8 @@
   gap: var(--space-4);
   flex-wrap: wrap;
   padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-bg);
+  border-top: 1px solid var(--map-line);
+  background: #100E0C;
 }
 
 .flow-controls-left,

@@ -1,9 +1,6 @@
 /** ============================================================================
  *  SYSTEM MAP — GRAPH VIEW
- *  Force-directed topology explorer using @xyflow/react (React Flow)
- *  Lazy-loaded, interactive pan/zoom, filter by tier.
- *  Nodes sit on the same tier-band geometry as the Flow view, so both views
- *  read as one system: edge → data → AI → DNS → external → home.
+ *  Dark constellation topology on React Flow. Orbs with glyphs instead of cards.
  *  ============================================================================ */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,112 +17,106 @@ import {
   Position,
   BaseEdge,
   EdgeLabelRenderer,
-  getBezierPath,
-  type EdgeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Icon } from '../components/IconMap';
 import type { Service, HealthStatus } from '../types';
-import { INFRASTRUCTURE_DATA, getCriticalityColor, TIERS } from '../data/infrastructure';
-import { computeFlowLayout } from './flow-layout';
+import { INFRASTRUCTURE_DATA, TIERS } from '../data/infrastructure';
+import { SERVICE_TYPE_ICONS, ZONE_ICONS } from './service-icons';
+import { computeGraphLayout, type Point } from './graph-layout';
 import './SystemMap.css';
 
-// --- Custom Nodes ---
 interface ServiceNodeData extends Record<string, unknown> {
   service: Service;
   health: HealthStatus | undefined;
-  tierColor: string;
   onClick?: (service: Service, health: HealthStatus | undefined) => void;
 }
 
 const ServiceNode = ({ data }: { data: ServiceNodeData }) => {
-  const { service, health, tierColor, onClick } = data;
+  const { service, health, onClick } = data;
   const isOnline = health?.online;
-  const typeIconName = TYPE_ICON_MAP[service.type] || 'server';
+  const status = isOnline ? 'online' : isOnline === false ? 'offline' : 'unknown';
 
   return (
     <div
-      className="graph-node"
-      style={{
-        '--tier-color': tierColor,
-        '--health-color': isOnline ? 'var(--color-success)' : isOnline === false ? 'var(--color-error)' : 'var(--color-warning)',
-        '--criticality-color': getCriticalityColor(service.criticality),
-      } as React.CSSProperties}
+      className={`graph-orb graph-orb--${status}`}
       onClick={() => onClick?.(service, health)}
+      title={`${service.name} · ${service.type}`}
     >
-      <Handle type="target" position={Position.Left} className="graph-handle" />
-      <Handle type="source" position={Position.Right} className="graph-handle" />
+      <Handle type="target" position={Position.Top} className="graph-orb-handle" />
+      <Handle type="source" position={Position.Bottom} className="graph-orb-handle" />
 
-      <div className="graph-node-content">
-        <div className="graph-node-icon" style={{ background: tierColor + '20' }}>
-          <Icon name={typeIconName as any} size={18} color={isOnline ? 'var(--color-fg)' : 'var(--color-fg-muted)'} weight="regular" />
-        </div>
-        <div className="graph-node-info">
-          <span className="graph-node-name">{service.name}</span>
-          <span className="graph-node-type">{service.type}</span>
-        </div>
-        <div className="graph-node-status">
-          <span className="graph-status-dot" style={{ background: isOnline ? 'var(--color-success)' : isOnline === false ? 'var(--color-error)' : 'var(--color-warning)' }} />
-        </div>
-      </div>
+      <span className="graph-orb-glyph">
+        <Icon name={SERVICE_TYPE_ICONS[service.type] ?? 'server'} size={18} weight="regular" aria-hidden="true" />
+      </span>
+      <span className="graph-orb-dot" />
+      <span className="graph-orb-label">{service.name}</span>
+      <span className="graph-orb-type">{service.type}</span>
     </div>
   );
 };
 
-const TYPE_ICON_MAP: Record<string, string> = {
-  app: 'monitor',
-  database: 'database',
-  api: 'gitbranch',
-  monitoring: 'server',
-  ai: 'zap',
-  service: 'terminal',
-  dns: 'globe',
-  network: 'wifi',
-  security: 'shield',
-  scm: 'gitbranch',
-  saas: 'cloud',
-  host: 'harddrive',
-};
+interface ZoneLabelData extends Record<string, unknown> {
+  label: string;
+  subtitle: string;
+  icon: string;
+}
 
-// --- Custom Edge ---
-const ServiceEdge = ({
-  sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data,
-}: EdgeProps) => {
-  const { connection, isHighlighted, isWarm, isOnPath, pathColor } = (data || {}) as {
-    connection?: { from: string; to: string; label?: string };
-    isHighlighted?: boolean;
-    isWarm?: boolean;
-    isOnPath?: boolean;
-    pathColor?: string;
-  };
+const ZoneLabel = ({ data }: { data: ZoneLabelData }) => (
+  <div className="graph-cluster-label">
+    <span className="graph-cluster-icon">
+      <Icon name={data.icon as any} size={12} weight="regular" aria-hidden="true" />
+    </span>
+    <span className="graph-cluster-name">{data.label}</span>
+    <span className="graph-cluster-sub">{data.subtitle}</span>
+  </div>
+);
+
+const ClusterHalo = ({ data }: { data: { radius: number } }) => (
+  <div
+    className="graph-cluster-halo"
+    style={{ width: data.radius * 2.4, height: data.radius * 2.4 }}
+    aria-hidden="true"
+  />
+);
+
+interface EdgeData extends Record<string, unknown> {
+  connection?: { from: string; to: string; label?: string };
+  from: Point;
+  to: Point;
+  isHighlighted?: boolean;
+  isWarm?: boolean;
+  isOnPath?: boolean;
+  pathColor?: string;
+}
+
+const ServiceEdge = ({ data }: { data: EdgeData }) => {
+  const { connection, from, to, isHighlighted, isWarm, isOnPath, pathColor } = data;
   const isHealthy = connection
-    ? (INFRASTRUCTURE_DATA.health[connection.from]?.online && INFRASTRUCTURE_DATA.health[connection.to]?.online)
+    ? INFRASTRUCTURE_DATA.health[connection.from]?.online && INFRASTRUCTURE_DATA.health[connection.to]?.online
     : true;
 
-  const [path, labelX, labelY] = getBezierPath({
-    sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition,
-  });
+  const dx = to.x - from.x;
+  const path = `M ${from.x} ${from.y} C ${from.x + dx * 0.45} ${from.y}, ${from.x + dx * 0.55} ${to.y}, ${to.x} ${to.y}`;
+  const labelX = (from.x + to.x) / 2;
+  const labelY = (from.y + to.y) / 2;
 
   const stroke = isOnPath
-    ? (pathColor || 'var(--color-accent)')
-    : isHighlighted
-      ? 'var(--color-accent)'
-      : isWarm
-        ? 'var(--color-accent)'
-        : isHealthy ? 'var(--color-border-strong)' : 'var(--color-border)';
+    ? (pathColor || 'var(--map-accent)')
+    : isHighlighted || isWarm
+      ? 'var(--map-accent)'
+      : isHealthy ? 'rgba(237, 234, 228, 0.30)' : 'rgba(237, 234, 228, 0.12)';
 
   return (
     <>
       <BaseEdge
         path={path}
-        markerEnd={isOnPath || isHighlighted ? 'url(#graph-arrow-accent)' : 'url(#graph-arrow)'}
         style={{
           stroke,
-          strokeWidth: isOnPath ? 2.5 : isHighlighted ? 2.5 : isWarm ? 1.8 : 1.2,
-          strokeOpacity: isOnPath ? 1 : isHighlighted ? 1 : isWarm ? 0.6 : isHealthy ? 0.5 : 0.25,
+          strokeWidth: isOnPath ? 2 : isHighlighted || isWarm ? 1.8 : 1.1,
+          strokeOpacity: isOnPath ? 1 : isHighlighted || isWarm ? 0.95 : isHealthy ? 0.75 : 0.35,
           strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-          filter: isOnPath || isHighlighted ? 'drop-shadow(0 0 8px var(--color-accent))' : 'none',
+          filter: isOnPath || isHighlighted ? 'drop-shadow(0 0 6px rgba(232, 122, 78, 0.6))' : 'none',
           transition: 'stroke 200ms, stroke-width 200ms, filter 200ms',
         }}
       />
@@ -146,34 +137,18 @@ const ServiceEdge = ({
   );
 };
 
-/** Faint band behind each tier, so the graph reads as tiers like the Flow view. */
-const TierBand = ({ data }: { data: { label: string; subtitle: string; color: string } }) => (
-  <div
-    className="graph-tier-band"
-    style={{ '--tier-color': data.color } as React.CSSProperties}
-    aria-hidden="true"
-  >
-    <span className="graph-tier-band-label">{data.label}</span>
-    <span className="graph-tier-band-sub">{data.subtitle}</span>
-  </div>
-);
+type MapNode = Node;
 
-interface TierBandData extends Record<string, unknown> {
-  label: string;
-  subtitle: string;
-  color: string;
-}
-
-/** A node is either a service (interactive) or a tier band (background). */
-type MapNode = Node<ServiceNodeData> | Node<TierBandData>;
-
-const isServiceNode = (node: MapNode): node is Node<ServiceNodeData> =>
-  node.type === 'service';
-
-const nodeTypes = { service: ServiceNode, tierBand: TierBand };
+const nodeTypes = {
+  service: ServiceNode,
+  zoneLabel: ZoneLabel,
+  halo: ClusterHalo,
+};
 const edgeTypes = { 'service-edge': ServiceEdge };
 
-// --- Graph View Component ---
+const ORB_W = 132;
+const ORB_H = 96;
+
 interface Props {
   className?: string;
   onServiceClick?: (service: Service, health: HealthStatus | undefined) => void;
@@ -194,92 +169,140 @@ export default function SystemMapGraph({
   const [filterTier, setFilterTier] = useState<string | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPathId, setSelectedPathId] = useState<string | 'all'>('all');
+  const [box, setBox] = useState({ width: 0, height: 0 });
   const reactFlowInstance = useRef<any>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const fittedRef = useRef('');
 
-  // Same tier-band geometry the Flow view uses, so the two views agree.
-  const layout = useMemo(() => computeFlowLayout(INFRASTRUCTURE_DATA.zones), []);
-
-  // Build nodes/edges from infrastructure data
   useEffect(() => {
-    const newNodes: MapNode[] = [];
-    const newEdges: Edge[] = [];
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      setBox(prev =>
+        Math.abs(prev.width - rect.width) < 1 && Math.abs(prev.height - rect.height) < 1
+          ? prev
+          : { width: rect.width, height: rect.height }
+      );
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-    // Tier bands first so services paint over them.
-    INFRASTRUCTURE_DATA.zones.forEach((tier, tierIndex) => {
-      const band = layout.tiers[tierIndex];
-      if (!band) return;
-      const services = tier.services;
-      const width = services.length * 172 + (services.length - 1) * 14;
+  const layout = useMemo(
+    () => computeGraphLayout(INFRASTRUCTURE_DATA.zones, box.width, box.height),
+    [box]
+  );
+
+  useEffect(() => {
+    if (!layout.points.size) return;
+    const newNodes: MapNode[] = [];
+
+    layout.clusters.forEach(cluster => {
+      const zone = INFRASTRUCTURE_DATA.zones.find(z => z.id === cluster.id);
+      if (!zone) return;
       newNodes.push({
-        id: `tier-${tier.id}`,
-        type: 'tierBand',
-        position: { x: 64 - 18, y: band.y },
-        data: { label: tier.label, subtitle: tier.subtitle, color: tier.color },
-        style: { width, height: band.height },
+        id: `halo-${cluster.id}`,
+        type: 'halo',
+        position: { x: cluster.anchor.x - cluster.radius * 1.2, y: cluster.anchor.y - cluster.radius * 1.2 },
+        data: { radius: cluster.radius },
+        draggable: false,
+        selectable: false,
+        focusable: false,
+        zIndex: -2,
+      } as Node);
+
+      const caption = layout.labels.get(cluster.id);
+      newNodes.push({
+        id: `zone-${cluster.id}`,
+        type: 'zoneLabel',
+        position: {
+          x: (caption?.x ?? cluster.anchor.x) - ORB_W / 2,
+          y: (caption?.y ?? cluster.anchor.y) - 16,
+        },
+        data: {
+          label: zone.label,
+          subtitle: zone.subtitle,
+          icon: ZONE_ICONS[zone.id] ?? 'stack',
+        },
         draggable: false,
         selectable: false,
         focusable: false,
         zIndex: -1,
-      } as Node<TierBandData>);
+      } as Node);
     });
 
-    INFRASTRUCTURE_DATA.zones.forEach((tier) => {
-      tier.services.forEach((service) => {
-        const pill = layout.pillById.get(service.id);
-        if (!pill) return;
+    INFRASTRUCTURE_DATA.zones.forEach(zone => {
+      zone.services.forEach(service => {
+        const point = layout.points.get(service.id);
+        if (!point) return;
         newNodes.push({
           id: service.id,
           type: 'service',
-          position: { x: pill.x, y: pill.y },
+          position: { x: point.x - ORB_W / 2, y: point.y - ORB_H / 2 + 14 },
           data: {
             service,
             health: INFRASTRUCTURE_DATA.health[service.id],
-            tierColor: tier.color,
             onClick: onServiceClick,
           },
-          draggable: true,
-        });
+          draggable: false,
+        } as Node<ServiceNodeData>);
       });
     });
 
-    INFRASTRUCTURE_DATA.connections.forEach(conn => {
-      newEdges.push({
+    const newEdges: Edge[] = INFRASTRUCTURE_DATA.connections.flatMap(conn => {
+      const from = layout.points.get(conn.from);
+      const to = layout.points.get(conn.to);
+      if (!from || !to) return [];
+      return [{
         id: `${conn.from}-${conn.to}`,
         source: conn.from,
         target: conn.to,
         type: 'service-edge',
-        data: { connection: conn },
+        data: { connection: conn, from, to },
         animated: false,
         style: { pointerEvents: 'none' },
-      });
+      }];
     });
 
     setNodes(newNodes);
     setEdges(newEdges);
   }, [layout, setNodes, setEdges, onServiceClick]);
 
-  // Filter nodes/edges based on tier filter and search
+  useEffect(() => {
+    if (!box.width || !box.height) return;
+    const key = `${Math.round(box.width)}x${Math.round(box.height)}`;
+    if (fittedRef.current === key) return;
+    fittedRef.current = key;
+    const id = window.setTimeout(() => {
+      if (layout.mode === 'constellation') {
+        reactFlowInstance.current?.fitView({ padding: 0.06, duration: 300 });
+      } else {
+        reactFlowInstance.current?.setViewport({ x: 0, y: 0, zoom: 1 }, { duration: 300 });
+      }
+    }, 80);
+    return () => window.clearTimeout(id);
+  }, [box, layout.mode]);
+
   const filteredNodes = useMemo(() => {
     return nodes.filter(node => {
-      // A tier band's id is `tier-<zoneId>`, not a service id, so match the
-      // zone by that id — looking up service membership silently dropped every
-      // band and the tier backgrounds never rendered.
-      const zone = node.type === 'tierBand'
-        ? INFRASTRUCTURE_DATA.zones.find(z => `tier-${z.id}` === node.id)
-        : INFRASTRUCTURE_DATA.zones.find(z => z.services.some(s => s.id === node.id));
-      if (node.type === 'tierBand') {
-        // Keep a tier band only when one of its services survives the filters.
+      if (node.type === 'halo' || node.type === 'zoneLabel') {
+        const zoneId = node.id.replace(/^(halo|zone)-/, '');
+        const zone = INFRASTRUCTURE_DATA.zones.find(z => z.id === zoneId);
         if (!zone) return false;
-        return zone.services.some(s => {
-          if (filterTier !== 'all' && zone.id !== filterTier) return false;
-          if (searchQuery && !s.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-          return true;
-        });
+        if (filterTier !== 'all' && zone.id !== filterTier) return false;
+        return zone.services.some(s =>
+          !searchQuery || s.name.toLowerCase().includes(searchQuery.toLowerCase())
+        );
       }
+      const zone = INFRASTRUCTURE_DATA.zones.find(z => z.services.some(s => s.id === node.id));
       if (filterTier !== 'all' && zone?.id !== filterTier) return false;
       if (searchQuery) {
-        if (!isServiceNode(node)) return false;
-        if (!node.data.service.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+        if (node.type !== 'service') return false;
+        const service = (node.data as ServiceNodeData).service;
+        if (!service.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
       }
       return true;
     });
@@ -287,12 +310,11 @@ export default function SystemMapGraph({
 
   const filteredEdges = useMemo(() => {
     const visibleNodeIds = new Set(
-      filteredNodes.filter(n => n.type !== 'tierBand').map(n => n.id)
+      filteredNodes.filter(n => n.type === 'service').map(n => n.id)
     );
     return edges.filter(edge => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
   }, [edges, filteredNodes]);
 
-  // Highlight connections for selected/hovered service
   const highlightedServiceId = selectedServiceId || hoveredServiceId;
   const highlightedEdgeIds = useMemo(() => {
     if (!highlightedServiceId) return new Set<string>();
@@ -303,7 +325,6 @@ export default function SystemMapGraph({
     );
   }, [edges, highlightedServiceId]);
 
-  // Highlight the hops of a selected request path
   const selectedPath = useMemo(
     () => selectedPathId === 'all'
       ? null
@@ -326,7 +347,7 @@ export default function SystemMapGraph({
       data: {
         ...edge.data,
         isHighlighted: highlightedEdgeIds.has(edge.id),
-        isWarm: highlightedServiceId && (edge.source === highlightedServiceId || edge.target === highlightedServiceId),
+        isWarm: Boolean(highlightedServiceId) && (edge.source === highlightedServiceId || edge.target === highlightedServiceId),
         isOnPath: pathEdgeIds.has(edge.id),
         pathColor: selectedPath?.color,
       },
@@ -334,13 +355,14 @@ export default function SystemMapGraph({
   }, [filteredEdges, highlightedEdgeIds, highlightedServiceId, pathEdgeIds, selectedPath]);
 
   const onNodeClick = (_event: React.MouseEvent, node: MapNode) => {
-    if (!isServiceNode(node)) return;
-    onServiceClick?.(node.data.service, node.data.health);
+    if (node.type !== 'service') return;
+    const { service, health } = node.data as ServiceNodeData;
+    onServiceClick?.(service, health);
     onHover?.(node.id);
   };
 
   const onNodeMouseEnter = (_event: React.MouseEvent, node: MapNode) => {
-    if (!isServiceNode(node)) return;
+    if (node.type !== 'service') return;
     onHover?.(node.id);
   };
 
@@ -354,7 +376,7 @@ export default function SystemMapGraph({
 
   return (
     <div className={`system-map system-map--graph ${className}`}>
-      <div className="graph-canvas-wrap">
+      <div className="graph-canvas-wrap" ref={wrapRef}>
         <ReactFlow
           ref={reactFlowInstance}
           nodes={filteredNodes}
@@ -367,27 +389,28 @@ export default function SystemMapGraph({
           onNodeMouseLeave={onNodeMouseLeave}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
-          fitView
-          fitViewOptions={{ padding: { top: '56px', left: '12px', right: '12px', bottom: '12px' } }}
-          attributionPosition="bottom-left"
-          minZoom={0.1}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={false}
+          proOptions={{ hideAttribution: true }}
+          minZoom={0.35}
           maxZoom={2}
           aria-label="Infrastructure topology graph"
         >
-          <Background color="var(--color-border)" gap={20} size={1} />
-          <Controls />
+          <Background color="rgba(237, 234, 228, 0.07)" gap={26} size={1} />
+          <Controls showInteractive={false} />
           <MiniMap
-            nodeColor={(node) => (node.data?.tierColor as string) || '#a8a29e'}
+            nodeColor={node => (node.type === 'service' ? 'rgba(232, 122, 78, 0.45)' : 'rgba(237, 234, 228, 0.08)')}
             nodeStrokeWidth={0}
             nodeBorderRadius={3}
-            maskColor="rgba(250, 250, 248, 0.72)"
+            maskColor="rgba(20, 18, 15, 0.72)"
+            style={{ width: 132, height: 86 }}
             pannable
             zoomable
           />
         </ReactFlow>
       </div>
 
-      {/* Toolbar */}
       <div className="graph-toolbar">
         <div className="graph-toolbar-group">
           <label className="graph-search" htmlFor="graph-search">
@@ -429,7 +452,7 @@ export default function SystemMapGraph({
 
         <div className="graph-toolbar-group">
           <button
-            onClick={() => reactFlowInstance.current?.fitView({ padding: 0.1, duration: 500 })}
+            onClick={() => reactFlowInstance.current?.fitView({ padding: 0.06, duration: 500 })}
             className="graph-btn"
             aria-label="Fit view"
           >
@@ -445,18 +468,17 @@ export default function SystemMapGraph({
         </div>
       </div>
 
-      {/* Legend */}
       <div className="graph-legend">
         <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: 'var(--color-success)' }} />
+          <span className="graph-legend-dot" style={{ background: '#34D399' }} />
           <span>Online</span>
         </div>
         <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: 'var(--color-error)' }} />
+          <span className="graph-legend-dot" style={{ background: '#F87171' }} />
           <span>Offline</span>
         </div>
         <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: 'var(--color-warning)' }} />
+          <span className="graph-legend-dot" style={{ background: '#FBBF24' }} />
           <span>Unknown</span>
         </div>
         <div className="graph-legend-divider" />
@@ -469,26 +491,14 @@ export default function SystemMapGraph({
           <span>High</span>
         </div>
         <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: 'var(--color-accent)' }} />
+          <span className="graph-legend-dot" style={{ background: '#3b82f6' }} />
           <span>Medium</span>
         </div>
         <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: 'var(--color-success)' }} />
+          <span className="graph-legend-dot" style={{ background: '#94a3b8' }} />
           <span>Low</span>
         </div>
       </div>
-
-      {/* Edge markers (defs) */}
-      <svg style={{ position: 'absolute', width: 0, height: 0 }} aria-hidden="true">
-        <defs>
-          <marker id="graph-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth">
-            <path d="M 0 0 L 10 3.5 L 0 7 Z" fill="var(--color-border)" />
-          </marker>
-          <marker id="graph-arrow-accent" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth">
-            <path d="M 0 0 L 10 3.5 L 0 7 Z" fill="var(--color-accent)" />
-          </marker>
-        </defs>
-      </svg>
     </div>
   );
 }

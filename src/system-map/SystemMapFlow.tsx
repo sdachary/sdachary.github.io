@@ -1,9 +1,7 @@
 /** ============================================================================
  *  SYSTEM MAP — FLOW VIEW
- *  Live request-path visualization. Self-contained canvas render: tiers,
- *  services, connections and animated particles — no DOM measurement of the
- *  Architecture view required.
- *  ============================================================================= */
+ *  Dark console theme with icon+label pills for instant recognition.
+ *  ============================================================================ */
 
 import { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import {
@@ -15,31 +13,25 @@ import {
 } from '@phosphor-icons/react';
 import type { HealthStatus, Service } from '../types';
 import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
+import { Icon } from '../components/IconMap';
 import { apiUrl } from '../config/api';
+import { SERVICE_TYPE_ICONS, ZONE_ICONS } from './service-icons';
 import {
-  VW, VH, PAD_X, computeFlowLayout, sampleConnection, polylineLengths, pointAtLength,
+  computeFlowLayout, sampleConnection, polylineLengths, pointAtLength,
   type PillRect,
 } from './flow-layout';
+import { normalizeHealth } from './health';
 import './SystemMap.css';
 
-/* ---------- theme (light, on warm paper) ---------- */
+/* ---------- theme (dark console) ---------- */
 const T = {
-  bandFill: 'rgba(28, 25, 23, 0.030)',
-  bandStroke: 'rgba(28, 25, 23, 0.08)',
-  bandLabel: '#A8A29E',
-  bandSub: '#C9C6C0',
-  dotGrid: 'rgba(28, 25, 23, 0.055)',
-  pillFill: '#FFFFFF',
-  pillStroke: '#E4E1DC',
-  pillStrokeHover: '#C2410C',
-  pillStrokeSelected: '#C2410C',
-  pillText: '#1C1917',
-  pillSub: '#A8A29E',
-  conn: 'rgba(28, 25, 23, 0.16)',
-  connActive: 'rgba(194, 65, 12, 0.85)',
-  online: '#16A34A',
-  offline: '#DC2626',
-  unknown: '#D97706',
+  bandFill: 'rgba(237, 234, 228, 0.028)',
+  bandStroke: 'rgba(237, 234, 228, 0.10)',
+  dotGrid: 'rgba(237, 234, 228, 0.07)',
+  conn: 'rgba(237, 234, 228, 0.20)',
+  online: '#34D399',
+  offline: '#F87171',
+  unknown: '#FBBF24',
 };
 
 function statusColor(h?: HealthStatus): string {
@@ -47,10 +39,15 @@ function statusColor(h?: HealthStatus): string {
   return h.online ? T.online : T.offline;
 }
 
+function statusLabel(h?: HealthStatus): string {
+  if (!h || h.online === undefined) return 'status unknown';
+  return h.online ? 'online' : 'offline';
+}
+
 interface Particle {
   pathIndex: number;
-  dist: number;          // px along the polyline
-  speed: number;         // px per second
+  dist: number;
+  speed: number;
   trail: Array<{ x: number; y: number }>;
 }
 
@@ -65,13 +62,14 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
   const healthRef = useRef<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
   const hoverRef = useRef<string | null>(null);
   const pillsRef = useRef<PillRect[]>([]);
-  const scaleRef = useRef({ sx: 1, sy: 1 });
+  const dprRef = useRef(1);
   const particlesRef = useRef<Particle[]>([]);
   const pathPolysRef = useRef<Array<{ path: { id: string; label: string; steps: string[]; color: string; particleSpeed?: number }; points: Array<{ x: number; y: number }>; cumulative: number[]; total: number }>>([]);
 
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [selectedPathId, setSelectedPathId] = useState<string | 'all'>('all');
+  const [box, setBox] = useState({ width: 0, height: 0 });
 
   const isPlayingRef = useRef(isPlaying);
   const speedRef = useRef(speed);
@@ -80,8 +78,20 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
   speedRef.current = speed;
   selectedPathRef.current = selectedPathId;
 
-  const layout = useMemo(() => computeFlowLayout(INFRASTRUCTURE_DATA.zones), []);
+  const layout = useMemo(() => computeFlowLayout(INFRASTRUCTURE_DATA.zones, box), [box]);
   pillsRef.current = layout.pills;
+
+  const serviceIndex = useMemo(() => {
+    const map = new Map<string, Service>();
+    const zoneColor = new Map<string, string>();
+    for (const zone of INFRASTRUCTURE_DATA.zones) {
+      for (const service of zone.services) {
+        map.set(service.id, service);
+        zoneColor.set(service.id, zone.color);
+      }
+    }
+    return { map, zoneColor };
+  }, []);
 
   const connections = useMemo(
     () =>
@@ -109,7 +119,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
   );
   pathPolysRef.current = pathPolys;
 
-  // (Re)seed particles
   useEffect(() => {
     particlesRef.current = INFRASTRUCTURE_DATA.requestPaths.flatMap((rp, i) =>
       [0, 0.5].map(offset => ({
@@ -121,7 +130,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
     );
   }, [pathPolys]);
 
-  // Health polling
   useEffect(() => {
     let cancelled = false;
     const fetchHealth = async () => {
@@ -129,7 +137,7 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
         const res = await fetch(apiUrl('/api/health'));
         if (res.ok) {
           const data = await res.json();
-          if (!cancelled) healthRef.current = data;
+          if (!cancelled) healthRef.current = normalizeHealth(data, healthRef.current);
         }
       } catch {
         /* keep last known health */
@@ -140,61 +148,63 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
     return () => { cancelled = true; clearInterval(id); };
   }, []);
 
-  /* ---------------- canvas render ---------------- */
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const measure = () => {
+      const rect = wrap.getBoundingClientRect();
+      setBox(prev =>
+        Math.abs(prev.width - rect.width) < 1 && Math.abs(prev.height - rect.height) < 1
+          ? prev
+          : { width: rect.width, height: rect.height }
+      );
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, []);
 
   const draw = useCallback((ctx: CanvasRenderingContext2D, advanceMs: number) => {
-    const W = VW, H = VH;
-    const health = healthRef.current;
+    const W = layout.width;
+    const H = layout.height;
     const selected = selectedPathRef.current;
+    const hovered = hoverRef.current;
 
     ctx.clearRect(0, 0, W, H);
 
-    // Dot grid background
     ctx.fillStyle = T.dotGrid;
-    for (let x = 40; x < W; x += 28) {
-      for (let y = 40; y < H; y += 28) {
-        ctx.fillRect(x, y, 1.6, 1.6);
+    for (let x = 24; x < W; x += 28) {
+      for (let y = 24; y < H; y += 28) {
+        ctx.fillRect(x, y, 1.4, 1.4);
       }
     }
 
-    // Tier bands + labels
-    layout.tiers.forEach((tier, i) => {
-      const zone = INFRASTRUCTURE_DATA.zones[i];
+    layout.tiers.forEach(tier => {
       ctx.beginPath();
-      ctx.roundRect(PAD_X - 18, tier.y, W - (PAD_X - 18) * 2, tier.height, 18);
+      ctx.roundRect(12, tier.y, W - 24, tier.height, 14);
       ctx.fillStyle = T.bandFill;
       ctx.fill();
       ctx.strokeStyle = T.bandStroke;
       ctx.lineWidth = 1;
       ctx.stroke();
-
-      ctx.textBaseline = 'middle';
-      ctx.font = '600 10px "JetBrains Mono", monospace';
-      try { (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '2px'; } catch { /* older engines */ }
-      ctx.fillStyle = T.bandLabel;
-      ctx.fillText(zone.label.toUpperCase(), PAD_X, tier.labelY);
-      ctx.font = '10px "IBM Plex Sans", sans-serif';
-      try { (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px'; } catch { /* older engines */ }
-      ctx.fillStyle = T.bandSub;
-      ctx.fillText(zone.subtitle, PAD_X + 8 + ctx.measureText(zone.label.toUpperCase() + '  ').width + 8, tier.labelY);
     });
 
     const selectedPath = selected === 'all' ? null : pathPolysRef.current.find(p => p.path.id === selected)?.path ?? null;
     const servicesInSelected = selectedPath ? new Set(selectedPath.steps) : null;
 
-    // Connections
     connections.forEach(({ conn, points }) => {
       const dim = servicesInSelected && !(servicesInSelected.has(conn.from) && servicesInSelected.has(conn.to));
+      const hot = hovered === conn.from || hovered === conn.to;
       ctx.beginPath();
       ctx.moveTo(points[0].x, points[0].y);
       for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
-      ctx.strokeStyle = T.conn;
-      ctx.globalAlpha = dim ? 0.16 : 0.9;
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = hot ? 'rgba(232, 122, 78, 0.9)' : T.conn;
+      ctx.globalAlpha = dim ? 0.14 : hot ? 1 : 0.85;
+      ctx.lineWidth = hot ? 1.8 : 1.3;
       ctx.stroke();
       ctx.globalAlpha = 1;
 
-      // Arrowhead at the end
       const n = points.length;
       const pEnd = points[n - 1];
       const pPrev = points[n - 4] ?? points[n - 2];
@@ -202,8 +212,8 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       ctx.save();
       ctx.translate(pEnd.x, pEnd.y);
       ctx.rotate(angle);
-      ctx.globalAlpha = dim ? 0.2 : 0.8;
-      ctx.fillStyle = T.conn;
+      ctx.globalAlpha = dim ? 0.2 : 0.75;
+      ctx.fillStyle = hot ? 'rgba(232, 122, 78, 0.9)' : T.conn;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(-7, -4);
@@ -214,7 +224,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       ctx.globalAlpha = 1;
     });
 
-    // Highlight selected path glowline
     if (selectedPath) {
       const poly = pathPolysRef.current.find(p => p.path.id === selectedPath.id);
       if (poly && poly.points.length > 1) {
@@ -232,68 +241,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       }
     }
 
-    // Pills
-    const hovered = hoverRef.current;
-    layout.pills.forEach(pill => {
-      const service = INFRASTRUCTURE_DATA.zones.flatMap(z => z.services).find(s => s.id === pill.id);
-      if (!service) return;
-      const dim = servicesInSelected && !servicesInSelected.has(pill.id);
-      const isHover = hovered === pill.id;
-
-      ctx.save();
-      ctx.globalAlpha = dim ? 0.22 : 1;
-
-      // Card
-      ctx.beginPath();
-      ctx.roundRect(pill.x, pill.y, pill.w, pill.h, 12);
-      ctx.fillStyle = T.pillFill;
-      if (isHover) {
-        ctx.shadowColor = 'rgba(194, 65, 12, 0.28)';
-        ctx.shadowBlur = 18;
-        ctx.shadowOffsetY = 3;
-      }
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-      ctx.strokeStyle = isHover ? T.pillStrokeHover : T.pillStroke;
-      ctx.lineWidth = isHover ? 1.6 : 1;
-      ctx.stroke();
-
-      const h = health[pill.id];
-      const sc = statusColor(h);
-
-      // Status dot
-      ctx.beginPath();
-      ctx.arc(pill.x + pill.w - 14, pill.cy, 4, 0, Math.PI * 2);
-      ctx.fillStyle = sc;
-      ctx.shadowColor = sc;
-      ctx.shadowBlur = 6;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      // Name
-      ctx.fillStyle = T.pillText;
-      ctx.font = '500 12px "IBM Plex Sans", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      const maxName = pill.w - 56;
-      let name = service.name;
-      while (ctx.measureText(name).width > maxName && name.length > 3) {
-        name = name.slice(0, -2);
-      }
-      if (name !== service.name) name = name.slice(0, -1) + '…';
-      ctx.fillText(name, pill.x + 13, pill.cy - 6);
-
-      // Type sub-label
-      ctx.font = '9px "JetBrains Mono", monospace';
-      ctx.fillStyle = T.pillSub;
-      ctx.fillText(service.type.toUpperCase(), pill.x + 13, pill.cy + 9);
-
-      ctx.restore();
-    });
-
-    // Advance + draw particles
     const sp = speedRef.current;
     const dt = (advanceMs / 1000) * sp;
     particlesRef.current.forEach(p => {
@@ -308,7 +255,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
       p.trail.unshift({ x: pos.x, y: pos.y });
       if (p.trail.length > 16) p.trail.pop();
 
-      // Trail
       for (let i = p.trail.length - 1; i >= 1; i--) {
         const t = 1 - i / p.trail.length;
         ctx.globalAlpha = t * 0.5;
@@ -318,13 +264,12 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
         ctx.fill();
       }
 
-      // Head with glow
       ctx.globalAlpha = 1;
       ctx.shadowColor = pathDef.color;
       ctx.shadowBlur = 14;
       ctx.fillStyle = pathDef.color;
       ctx.beginPath();
-      ctx.arc(pos.x, pos.y, 3.6, 0, Math.PI * 2);
+      ctx.arc(pos.x, pos.y, 3.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.shadowColor = 'transparent';
@@ -332,7 +277,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
     });
   }, [layout, connections]);
 
-  // Main animation loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -346,18 +290,14 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
     const frame = (now: number) => {
       const delta = Math.min(now - last, 64);
       last = now;
-      ctx.save();
-      ctx.scale(scaleRef.current.sx, scaleRef.current.sy);
+      ctx.setTransform(dprRef.current, 0, 0, dprRef.current, 0, 0);
       draw(ctx, delta);
-      ctx.restore();
       raf = requestAnimationFrame(frame);
     };
 
     if (reduced) {
-      ctx.save();
-      ctx.scale(scaleRef.current.sx, scaleRef.current.sy);
+      ctx.setTransform(dprRef.current, 0, 0, dprRef.current, 0, 0);
       draw(ctx, 0);
-      ctx.restore();
       return;
     }
 
@@ -381,7 +321,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
     };
   }, [draw, isPlaying, selectedPathId]);
 
-  // Keep canvas sized to container with HiDPI scaling
   useEffect(() => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
@@ -390,9 +329,9 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
     const resize = () => {
       const rect = wrap.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dprRef.current = dpr;
       canvas.width = Math.max(1, Math.round(rect.width * dpr));
       canvas.height = Math.max(1, Math.round(rect.height * dpr));
-      scaleRef.current = { sx: canvas.width / VW, sy: canvas.height / VH };
     };
 
     resize();
@@ -400,31 +339,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
     ro.observe(wrap);
     return () => ro.disconnect();
   }, []);
-
-  // Pointer → canvas coords
-  const toVirtual = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current!;
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * VW,
-      y: ((e.clientY - rect.top) / rect.height) * VH,
-    };
-  }, []);
-
-  const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    const { x, y } = toVirtual(e);
-    const pill = layout.pills.find(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h);
-    if (!pill || !onServiceClick) return;
-    const service = INFRASTRUCTURE_DATA.zones.flatMap(z => z.services).find(s => s.id === pill.id);
-    if (service) onServiceClick(service, healthRef.current[service.id]);
-  }, [layout, onServiceClick, toVirtual]);
-
-  const handleMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    const { x, y } = toVirtual(e);
-    const hit = layout.pills.some(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h);
-    hoverRef.current = hit ? layout.pills.find(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h)!.id : null;
-    canvasRef.current!.style.cursor = hit ? 'pointer' : 'default';
-  }, [layout, toVirtual]);
 
   return (
     <div className={`system-map system-map--flow ${className}`}>
@@ -434,13 +348,64 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
           className="flow-canvas"
           role="img"
           aria-label="Animated request flow map. Paths travel from edge services through internal services. Select a path from the filter to isolate it, or activate a service to inspect it."
-          onClick={handleClick}
-          onMouseMove={handleMove}
-          onMouseLeave={() => { hoverRef.current = null; }}
         />
+
+        <div className="flow-overlay">
+          {layout.tiers.map((tier, i) => {
+            const zone = INFRASTRUCTURE_DATA.zones[i];
+            if (!zone) return null;
+            return (
+              <div
+                key={tier.id}
+                className="flow-zone"
+                style={{ top: tier.labelY - 13, left: 22 }}
+              >
+                <span className="flow-zone-icon" style={{ '--zone-color': zone.color } as React.CSSProperties}>
+                  <Icon name={ZONE_ICONS[zone.id] ?? 'stack'} size={13} weight="regular" aria-hidden="true" />
+                </span>
+                <span className="flow-zone-label">{zone.label}</span>
+                <span className="flow-zone-sub">{zone.subtitle}</span>
+              </div>
+            );
+          })}
+
+          {layout.pills.map(pill => {
+            const service = serviceIndex.map.get(pill.id);
+            if (!service) return null;
+            const h = healthRef.current[pill.id];
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                className="flow-node"
+                style={{
+                  left: pill.x,
+                  top: pill.y,
+                  width: pill.w,
+                  height: pill.h,
+                  '--zone-color': serviceIndex.zoneColor.get(pill.id),
+                } as React.CSSProperties}
+                onClick={() => onServiceClick?.(service, h)}
+                onMouseEnter={() => { hoverRef.current = pill.id; }}
+                onMouseLeave={() => { hoverRef.current = null; }}
+                onFocus={() => { hoverRef.current = pill.id; }}
+                onBlur={() => { hoverRef.current = null; }}
+                aria-label={`${service.name}, ${service.type}, ${statusLabel(h)}`}
+              >
+                <span className="flow-node-icon">
+                  <Icon name={SERVICE_TYPE_ICONS[service.type] ?? 'server'} size={15} weight="regular" aria-hidden="true" />
+                </span>
+                <span className="flow-node-text">
+                  <span className="flow-node-name">{service.name}</span>
+                  <span className="flow-node-type">{service.type}</span>
+                </span>
+                <span className="flow-node-dot" style={{ background: statusColor(h) }} />
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Controls */}
       <div className="flow-controls">
         <div className="flow-controls-left">
           <button
@@ -461,7 +426,7 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
           </button>
 
           <div className="flow-speed">
-            <Lightning size={12} weight="regular" style={{ color: 'var(--color-fg-muted)' }} aria-hidden="true" />
+            <Lightning size={12} weight="regular" style={{ color: 'var(--map-muted)' }} aria-hidden="true" />
             <input
               type="range"
               min="0.25"
@@ -477,7 +442,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
         </div>
 
         <div className="flow-controls-right">
-          {/* Keyboard-accessible inspect */}
           <label className="flow-inspect">
             <span className="flow-inspect-label">Inspect</span>
             <select
@@ -518,7 +482,6 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
         </div>
       </div>
 
-      {/* Path legend */}
       <div className="flow-legend" role="list" aria-label="Request paths">
         {INFRASTRUCTURE_DATA.requestPaths.map(path => {
           const active = selectedPathId === 'all' || selectedPathId === path.id;
