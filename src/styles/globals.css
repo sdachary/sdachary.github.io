@@ -659,7 +659,13 @@ body {
 
 .hero-map { position: relative; }
 .system-map-wrapper { position: relative; }
-.system-map-container { position: relative; }
+/* One stage for both map views. The height comes from the Flow layout (set
+   in JS) so the card keeps its size when the reader switches views; the
+   min-height is the floor for wide, short screens. */
+.system-map-container {
+  position: relative;
+  height: clamp(520px, 58vh, 640px);
+}
 
 .hero-service-preview {
   margin-top: var(--space-4);
