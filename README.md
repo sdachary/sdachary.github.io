@@ -1,13 +1,13 @@
 # Portfolio
 
-> Personal portfolio site — Vite + React, deployed to GitHub Pages (`sdachary.github.io`).
+> Personal portfolio site — Vite + React + TypeScript, deployed to GitHub Pages (`sdachary.github.io`).
 
 ## Pages
 
 | Path | Content |
 |------|---------|
 | `/` | Homepage SPA — Hero (embeds the System Map), Technical Radar, Selected Work, Trajectory, Footer, legal links |
-| `/manacitra.html` | Standalone infrastructure map — the same `SystemMap` component the Hero embeds, with three views: **Architecture** (SVG tier columns, one labelled curve per connection, zone-tinted pads), **Graph** (React Flow force-directed topology with search), **Flow** (canvas-animated request paths). Click any service for a detail drawer; health polls every 30 s |
+| `/manacitra.html` | Standalone infrastructure map — the same `SystemMap` component the Hero embeds, with two views: **Graph** (React Flow constellation topology with search), **Flow** (canvas-animated request paths). Click any service for a detail drawer; health polls every 30 s |
 | `/privacy.html` | DPDP privacy notice |
 | `/terms.html` | Terms of Service |
 
@@ -40,7 +40,6 @@ npm run dev
 | `npm run lint` | ESLint check |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint:manacitra` | Validate `public/manacitra/data.json` shape |
-| `node tools/manacitra/build.mjs --audit` | Build the switchboard plate and run the anatomy geometry audit (exits non-zero on any problem) |
 | `npm test` | Run tests (vitest) |
 | `npm run verify` | lint + typecheck + lint:manacitra + test |
 

@@ -1,6 +1,8 @@
 /** ============================================================================
  *  PROJECTS DATA — Featured work, grounded in the resume + repos
- *  FEATURED (in order): Chitragupta · Sampada · Vishwakarma · Manacitra
+ *  FEATURED (in order): Chitragupta · Sampada · Vishwakarma
+ *  The live infrastructure map is embedded in the hero (this page), not a
+ *  separate project tile — a card for it would only describe the reader's screen.
  *  Claims are limited to what ships and what the resume states.
  *  ============================================================================ */
 
@@ -40,23 +42,6 @@ export const PROJECTS: Project[] = [
     stack: ['Cloudflare Pages', 'Cloudflare Workers', 'Supabase', 'PostgreSQL 16', 'Better-Auth'],
     liveUrl: 'https://vishwakarma.vayalabs.in',
     repoUrl: 'https://github.com/sdachary/vishwakarma',
-    tier: 'infra',
-    featured: true,
-  },
-  {
-    id: 'manacitra',
-    name: 'Manacitra',
-    tagline: 'Manacitra — live infrastructure topology, 25 services, 6 tiers',
-    description: 'Every node you see on this page is real: the same map renders the production estate — two servers, a tailnet, Pi-hole DNS, Cloudflare edge — with health polled live from Gatus and served through this site\'s Worker.',
-    architectureDescription: 'This page. React + SVG architecture view, React Flow topology explorer, and a canvas particle view of request paths. Health is probed every 5 minutes (Gatus → Cloudflare KV → /api/health). The map is the documentation — if a node is red, something is actually down.',
-    stack: ['React', 'TypeScript', 'Canvas', 'React Flow', 'Cloudflare Worker', 'Gatus', 'KV'],
-    metrics: [
-      { label: 'Services tracked', value: '25' },
-      { label: 'Tiers', value: '6' },
-      { label: 'Views', value: '3' },
-    ],
-    liveUrl: 'https://sdachary.github.io/manacitra.html',
-    repoUrl: 'https://github.com/sdachary/sdachary.github.io',
     tier: 'infra',
     featured: true,
   },
@@ -104,7 +89,7 @@ export const PROJECTS: Project[] = [
     name: 'AcharyLab — Homelab & Tailnet',
     tagline: 'Two servers, one tailnet, zero trust',
     description: 'Self-hosted everything: PostgreSQL 16, PostgREST, Pi-hole + Unbound DNS, step-ca internal CA, Gatus monitoring, Cloudflare Tunnels. Encrypted nightly backups, SOPS-managed secrets, everything reproducible.',
-    architectureDescription: 'Two VMs (OCI) + Fedora workstation on a Tailscale mesh. Docker + Compose on both. Caddy ingress, fail2ban, coturn for WebRTC. Gatus → Telegram alerts. Manacitra renders the whole thing live — scroll up to the map.',
+    architectureDescription: 'Two VMs (OCI) + Fedora workstation on a Tailscale mesh. Docker + Compose on both. Caddy ingress, fail2ban, coturn for WebRTC. Gatus → Telegram alerts. The live map in the hero renders the whole thing.',
     stack: ['OCI', 'Docker', 'Tailscale', 'PostgreSQL', 'Pi-hole', 'step-ca', 'Caddy', 'SOPS'],
     repoUrl: 'https://github.com/sdachary/acharylab-knowledge',
     tier: 'infra',
