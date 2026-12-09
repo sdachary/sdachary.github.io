@@ -247,11 +247,8 @@ body {
 .container-wide { max-width: var(--container-wide); margin-inline: auto; }
 .container-full { max-width: var(--container-full); margin-inline: auto; }
 
-/* Section rhythm */
-.section { padding-block: var(--space-20); }
-@media (min-width: 1024px) {
-  .section { padding-block: var(--space-32); }
-}
+/* Section rhythm — tighter than the 80/128px it used to carry. */
+.section { padding-block: clamp(3rem, 5vw, 4.5rem); }
 
 /* Skip layout/paint for sections below the fold, and pause their animations
    while off-screen (Awwwards: infinite-animation, animated-property). The
