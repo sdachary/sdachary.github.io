@@ -4,7 +4,7 @@
  *  Lazy-loads the Graph view only
  *  ============================================================================ */
 
-import { useState, useEffect, Suspense, lazy } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -15,6 +15,7 @@ import { Icon } from '../components/IconMap';
 import type { Service, HealthStatus } from '../types';
 import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
 import SystemMapFlow from './SystemMapFlow';
+import { computeFlowLayout } from './flow-layout';
 import { apiUrl } from '../config/api';
 import './SystemMap.css';
 
@@ -39,6 +40,37 @@ export default function SystemMap({
   const [hoveredServiceId, setHoveredServiceId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [health, setHealth] = useState<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [stageWidth, setStageWidth] = useState(0);
+
+  // One stage for both views: the card keeps the same height when the reader
+  // switches Flow <-> Graph, so the page under it never shifts.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      setStageWidth(prev => (Math.abs(prev - w) < 1 ? prev : w));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Height the Flow diagram needs at this width. The stage never shrinks
+  // below it, so the Graph view cannot squeeze the card either.
+  // Add space for controls (~62px) and legend (~58px) which sit below the canvas,
+  // plus extra margin so the bottom tier's pills aren't flush with the edge.
+  const flowLayout = useMemo(
+    () =>
+      stageWidth
+        ? computeFlowLayout(INFRASTRUCTURE_DATA.zones, { width: stageWidth, height: 0 })
+        : null,
+    [stageWidth]
+  );
+  const stageHeight = flowLayout ? flowLayout.contentHeight + 180 : 0;
+  const canvasHeight = flowLayout ? flowLayout.contentHeight : 0;
 
   // Health polling
   useEffect(() => {
@@ -78,7 +110,10 @@ export default function SystemMap({
       />
     </Suspense>
   ) : (
-    <SystemMapFlow onServiceClick={handleServiceClick} />
+    <SystemMapFlow
+      onServiceClick={handleServiceClick}
+      canvasHeight={canvasHeight}
+    />
   );
 
   // View tabs
@@ -94,7 +129,11 @@ export default function SystemMap({
   return (
     <div className={`system-map-wrapper ${className}`}>
       {/* Main map */}
-      <div className="system-map-container">
+      <div
+        ref={stageRef}
+        className="system-map-container"
+        style={stageHeight ? { height: `${stageHeight}px` } : undefined}
+      >
         <AnimatePresence mode="wait">
           {currentView}
         </AnimatePresence>

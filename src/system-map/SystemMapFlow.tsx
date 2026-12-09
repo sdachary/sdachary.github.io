@@ -54,9 +54,10 @@ interface Particle {
 interface Props {
   className?: string;
   onServiceClick?: (service: Service, health: HealthStatus | undefined) => void;
+  canvasHeight?: number;
 }
 
-export default function SystemMapFlow({ className = '', onServiceClick }: Props) {
+export default function SystemMapFlow({ className = '', onServiceClick, canvasHeight }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const healthRef = useRef<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
@@ -342,7 +343,7 @@ export default function SystemMapFlow({ className = '', onServiceClick }: Props)
 
   return (
     <div className={`system-map system-map--flow ${className}`}>
-      <div ref={wrapRef} className="flow-canvas-wrap">
+      <div ref={wrapRef} className="flow-canvas-wrap" style={canvasHeight ? { height: `${canvasHeight}px` } : undefined}>
         <canvas
           ref={canvasRef}
           className="flow-canvas"

@@ -1,21 +1,22 @@
 /**
- * Shared layout math for the Flow view's virtual canvas.
- * Fixed virtual resolution — the canvas scales to fit its container.
- * Kept independent of the Architecture SVG so the Flow view renders
- * even when mounted without it.
+ * Shared layout math for the Flow view's canvas.
+ *
+ * One layout unit is one CSS pixel: the canvas is drawn at 1:1 instead of
+ * being scaled down from a fixed virtual resolution, so a service label keeps
+ * its authored size on every screen. The layout is computed for the stage it
+ * has to fill and wraps a zone's services into extra rows when the stage is
+ * too narrow for one row.
  */
 
-export const VW = 1600;
-export const VH = 900;
-
-export const PAD_X = 64;
-export const PAD_Y = 40;
-export const TIER_H = 118;
-export const TIER_GAP = 26;
-export const LABEL_H = 36;
-export const PILL_W = 172;
-export const PILL_H = 46;
-export const PILL_GAP = 14;
+export const PAD_X = 24;
+export const PAD_Y = 16;
+export const TIER_LABEL_H = 26;
+export const TIER_PAD = 8;
+export const TIER_GAP = 12;
+export const PILL_W_MAX = 172;
+export const PILL_W_MIN = 136;
+export const PILL_H = 44;
+export const PILL_GAP = 12;
 
 export interface PillRect {
   id: string;
@@ -33,6 +34,7 @@ export interface TierBand {
   y: number;
   height: number;
   labelY: number;
+  rows: number;
 }
 
 export interface FlowLayout {
@@ -41,6 +43,8 @@ export interface FlowLayout {
   tiers: TierBand[];
   width: number;
   height: number;
+  /** Height the diagram needs before it stretches to fill a taller stage. */
+  contentHeight: number;
 }
 
 interface TierLike {
@@ -49,39 +53,77 @@ interface TierLike {
 }
 
 export function computeFlowLayout(zones: TierLike[], box: { width: number; height: number }): FlowLayout {
-  const width = box.width || VW;
-  const height = box.height || VH;
+  const width = Math.max(280, Math.round(box.width || 0));
+  const avail = Math.max(120, width - PAD_X * 2);
+
+  // Per zone: how many pills fit side by side, and how wide they can be.
+  const plans = zones.map(zone => {
+    const n = Math.max(zone.services.length, 1);
+    const maxCols = Math.max(1, Math.floor((avail + PILL_GAP) / (PILL_W_MIN + PILL_GAP)));
+    const cols = Math.min(n, maxCols);
+    const rows = Math.ceil(n / cols);
+    const pillW = Math.min(PILL_W_MAX, Math.floor((avail - (cols - 1) * PILL_GAP) / cols));
+    const bandH = TIER_LABEL_H + TIER_PAD * 2 + rows * PILL_H + (rows - 1) * PILL_GAP;
+    return { zone, n, cols, rows, pillW, bandH };
+  });
+
+  const contentHeight =
+    plans.reduce((sum, p) => sum + p.bandH, 0) +
+    Math.max(0, plans.length - 1) * TIER_GAP +
+    PAD_Y * 2 +
+    40; // bottom padding so last tier's pills aren't flush with edge
+
+  // Stretch into a taller stage instead of leaving a gap below the diagram.
+  const extra = Math.max(0, (box.height - contentHeight) / Math.max(1, plans.length));
+
   const pills: PillRect[] = [];
   const pillById = new Map<string, PillRect>();
   const tiers: TierBand[] = [];
+  let y = PAD_Y;
 
-  zones.forEach((zone, tierIndex) => {
-    const bandY = PAD_Y + tierIndex * (TIER_H + TIER_GAP);
-    tiers.push({ id: zone.id, y: bandY, height: TIER_H, labelY: bandY + LABEL_H / 2 });
+  plans.forEach((plan, tierIndex) => {
+    const bandH = plan.bandH + extra;
+    tiers.push({
+      id: plan.zone.id,
+      y,
+      height: bandH,
+      labelY: y + TIER_PAD + TIER_LABEL_H / 2,
+      rows: plan.rows,
+    });
 
-    const n = zone.services.length;
-    const totalWidth = n * PILL_W + (n - 1) * PILL_GAP;
-    const startX = (width - totalWidth) / 2;
-    const y = bandY + LABEL_H + (TIER_H - LABEL_H - PILL_H) / 2;
-
-    zone.services.forEach((service, i) => {
-      const x = startX + i * (PILL_W + PILL_GAP);
+    plan.zone.services.forEach((service, i) => {
+      const row = Math.floor(i / plan.cols);
+      const col = i % plan.cols;
+      const inRow = Math.min(plan.cols, plan.n - row * plan.cols);
+      const rowWidth = inRow * plan.pillW + (inRow - 1) * PILL_GAP;
+      const rowX = PAD_X + (avail - rowWidth) / 2;
+      const x = rowX + col * (plan.pillW + PILL_GAP);
+      const py = y + TIER_LABEL_H + TIER_PAD + extra / 2 + row * (PILL_H + PILL_GAP);
       const pill: PillRect = {
         id: service.id,
         x,
-        y,
-        w: PILL_W,
+        y: py,
+        w: plan.pillW,
         h: PILL_H,
-        cx: x + PILL_W / 2,
-        cy: y + PILL_H / 2,
+        cx: x + plan.pillW / 2,
+        cy: py + PILL_H / 2,
         tierIndex,
       };
       pills.push(pill);
       pillById.set(service.id, pill);
     });
+
+    y += bandH + TIER_GAP;
   });
 
-  return { pills, pillById, tiers, width, height };
+  return {
+    pills,
+    pillById,
+    tiers,
+    width,
+    height: Math.max(contentHeight, Math.round(box.height || 0)),
+    contentHeight,
+  };
 }
 
 /** Critically-damped bezier sample for a connection between two pills. */
@@ -139,7 +181,7 @@ export function polylineLengths(points: Array<{ x: number; y: number }>): number
   for (let i = 1; i < points.length; i++) {
     const dx = points[i].x - points[i - 1].x;
     const dy = points[i].y - points[i - 1].y;
-    cumulative.push(cumulative[i - 1] + Math.hypot(dx, dy));
+    cumulative[i] = cumulative[i - 1] + Math.hypot(dx, dy);
   }
   return cumulative;
 }
