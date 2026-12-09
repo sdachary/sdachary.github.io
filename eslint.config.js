@@ -9,7 +9,6 @@ export default defineConfig([
     'dist',
     // Hairline figure sources + the skill that builds them: standalone scripts,
     // not part of the app bundle.
-    'manacitra-zones.js',
     '.agents/**',
   ]),
   {

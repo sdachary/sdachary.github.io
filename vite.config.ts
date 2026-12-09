@@ -12,7 +12,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
-        manacitra: resolve(__dirname, 'public/manacitra.html'),
       },
       output: {
         manualChunks(id) {

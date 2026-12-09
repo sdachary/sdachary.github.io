@@ -14,14 +14,13 @@
 Visitor decides: "This person ships production systems at scale" → clicks contact/GitHub/LinkedIn
 
 ## Key Claims (evidence-backed)
-1. **25+ production services** across data, AI, infra — visualized in Manacitra live map
+1. **25+ production services** across data, AI, infra — visualized in the live System Map
 2. **MCP Hub** — 23 agents, 21 skills, unified tool API for LLMs
 3. **Sadhan** — AI career platform with RAG, pgvector, multi-agent orchestration
 4. **Homelab infra** — 2 physical servers, Tailscale mesh, self-hosted DNS/PKI/monitoring
 
 ## Key Surfaces
 1. **Portfolio (Persuade/Experience)** — `/` — Hero with System Map, Tech Radar, Projects, Experience, Footer
-2. **Manacitra (Experience)** — `/manacitra.html` — 3-view system map (Architecture/Graph/Flow)
 
 ## Visual World
 - **Mode:** Experience (portfolio) + Persuade (hero/CTAs)
@@ -43,5 +42,4 @@ Visitor decides: "This person ships production systems at scale" → clicks cont
 ## Current Stack
 - React 19 + Vite + Tailwind v4 + Motion (Framer Motion)
 - @xyflow/react for Graph view
-- Three.js (only in legacy Manacitra 3D, not used in new SystemMap)
 - Phosphor Icons, self-hosted Geist fonts

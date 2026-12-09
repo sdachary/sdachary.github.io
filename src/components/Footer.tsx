@@ -3,7 +3,7 @@
  *  ============================================================================ */
 
 import { motion } from 'motion/react';
-import { EnvelopeSimple, LinkedinLogo, GithubLogo, ArrowUpRight, Code, Database, Lightning, DesktopTower, Globe } from '@phosphor-icons/react';
+import { EnvelopeSimple, LinkedinLogo, GithubLogo, ArrowUpRight, Database, Lightning, DesktopTower, Globe } from '@phosphor-icons/react';
 
 interface Props {
   className?: string;
@@ -55,7 +55,6 @@ export default function Footer({ className = '' }: Props) {
             <motion.div className="footer-link-group" initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
               <h4>Systems I Run</h4>
               <ul>
-                <li><Code size={14} weight="regular" aria-hidden="true" /> <a href="/manacitra.html" target="_blank" rel="noopener noreferrer">Manacitra - Live Infra Map</a></li>
                 <li><Database size={14} weight="regular" aria-hidden="true" /> <a href="https://sadhan.vayalabs.in" target="_blank" rel="noopener noreferrer">Sadhan - AI Career Platform</a></li>
                 <li><Lightning size={14} weight="regular" aria-hidden="true" /> <a href="https://github.com/sdachary/mcp-hub" target="_blank" rel="noopener noreferrer">MCP Hub - 23 Agents</a></li>
                 <li><DesktopTower size={14} weight="regular" aria-hidden="true" /> <a href="https://github.com/sdachary/homelab" target="_blank" rel="noopener noreferrer">Homelab - oradb + oradev</a></li>

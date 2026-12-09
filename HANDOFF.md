@@ -19,7 +19,7 @@ npx vite preview --port 4211 --host 127.0.0.1
 Gate that must stay green after every commit:
 
 ```bash
-npm run verify    # lint + typecheck + lint:manacitra + vitest (7 tests)
+npm run verify    # lint + typecheck + vitest (7 tests)
 ```
 
 Preview ports drift upward each restart (a killed `vite preview` holds the port).
@@ -140,7 +140,7 @@ system, and mention the tier bands / legend clearance behaviour if you changed t
 
 ## 4. Verification harness
 
-Console must be 0 errors on both pages (`/` and `/manacitra.html`).
+Console must be 0 errors on the page (`/`).
 
 ```js
 // Playwright: whole-page horizontal overflow probe, run at 320/375/768/1280/1440

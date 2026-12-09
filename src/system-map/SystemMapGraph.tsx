@@ -26,6 +26,7 @@ import { SERVICE_TYPE_ICONS, ZONE_ICONS } from './service-icons';
 import { computeGraphLayout, type Point } from './graph-layout';
 import './SystemMap.css';
 
+// --- Custom Nodes ---
 interface ServiceNodeData extends Record<string, unknown> {
   service: Service;
   health: HealthStatus | undefined;
@@ -62,6 +63,7 @@ interface ZoneLabelData extends Record<string, unknown> {
   icon: string;
 }
 
+/** A cluster caption: glyph plus zone name, floating over the orbs. */
 const ZoneLabel = ({ data }: { data: ZoneLabelData }) => (
   <div className="graph-cluster-label">
     <span className="graph-cluster-icon">
@@ -72,6 +74,7 @@ const ZoneLabel = ({ data }: { data: ZoneLabelData }) => (
   </div>
 );
 
+/** A soft disc behind a cluster, so the zones read as constellations. */
 const ClusterHalo = ({ data }: { data: { radius: number } }) => (
   <div
     className="graph-cluster-halo"
@@ -80,6 +83,7 @@ const ClusterHalo = ({ data }: { data: { radius: number } }) => (
   />
 );
 
+// --- Custom Edge ---
 interface EdgeData extends Record<string, unknown> {
   connection?: { from: string; to: string; label?: string };
   from: Point;
@@ -146,9 +150,7 @@ const nodeTypes = {
 };
 const edgeTypes = { 'service-edge': ServiceEdge };
 
-const ORB_W = 132;
-const ORB_H = 96;
-
+// --- Graph View Component ---
 interface Props {
   className?: string;
   onServiceClick?: (service: Service, health: HealthStatus | undefined) => void;
@@ -156,6 +158,9 @@ interface Props {
   hoveredServiceId?: string | null;
   onHover?: (serviceId: string | null) => void;
 }
+
+const ORB_W = 132;
+const ORB_H = 96;
 
 export default function SystemMapGraph({
   className = '',
@@ -170,6 +175,7 @@ export default function SystemMapGraph({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPathId, setSelectedPathId] = useState<string | 'all'>('all');
   const [box, setBox] = useState({ width: 0, height: 0 });
+  const [isReady, setIsReady] = useState(false);
   const reactFlowInstance = useRef<any>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const fittedRef = useRef('');
@@ -196,6 +202,14 @@ export default function SystemMapGraph({
     [box]
   );
 
+  // Mark as ready once we have a valid layout
+  useEffect(() => {
+    if (layout.points.size > 0) {
+      setIsReady(true);
+    }
+  }, [layout]);
+
+  // Build nodes/edges from infrastructure data
   useEffect(() => {
     if (!layout.points.size) return;
     const newNodes: MapNode[] = [];
@@ -271,6 +285,8 @@ export default function SystemMapGraph({
     setEdges(newEdges);
   }, [layout, setNodes, setEdges, onServiceClick]);
 
+  // Fit once per canvas size (not on every filter change: the reader's pan
+  // should survive filtering).
   useEffect(() => {
     if (!box.width || !box.height) return;
     const key = `${Math.round(box.width)}x${Math.round(box.height)}`;
@@ -280,12 +296,15 @@ export default function SystemMapGraph({
       if (layout.mode === 'constellation') {
         reactFlowInstance.current?.fitView({ padding: 0.06, duration: 300 });
       } else {
+        // The row layout is taller than the canvas: start at the top and let
+        // the reader pan, instead of shrinking the orbs to illegibility.
         reactFlowInstance.current?.setViewport({ x: 0, y: 0, zoom: 1 }, { duration: 300 });
       }
     }, 80);
     return () => window.clearTimeout(id);
   }, [box, layout.mode]);
 
+  // Filter nodes/edges based on tier filter and search
   const filteredNodes = useMemo(() => {
     return nodes.filter(node => {
       if (node.type === 'halo' || node.type === 'zoneLabel') {
@@ -315,6 +334,7 @@ export default function SystemMapGraph({
     return edges.filter(edge => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
   }, [edges, filteredNodes]);
 
+  // Highlight connections for selected/hovered service
   const highlightedServiceId = selectedServiceId || hoveredServiceId;
   const highlightedEdgeIds = useMemo(() => {
     if (!highlightedServiceId) return new Set<string>();
@@ -325,6 +345,7 @@ export default function SystemMapGraph({
     );
   }, [edges, highlightedServiceId]);
 
+  // Highlight the hops of a selected request path
   const selectedPath = useMemo(
     () => selectedPathId === 'all'
       ? null
@@ -377,6 +398,18 @@ export default function SystemMapGraph({
   return (
     <div className={`system-map system-map--graph ${className}`}>
       <div className="graph-canvas-wrap" ref={wrapRef}>
+        {/* Loading skeleton overlay */}
+        {!isReady && (
+          <div className="graph-loading-overlay" aria-busy="true" aria-label="Loading topology graph">
+            <div className="skeleton-band" />
+            <div className="skeleton-band" />
+            <div className="skeleton-band" />
+            <div className="skeleton-band" />
+            <div className="skeleton-band" />
+            <div className="skeleton-band" />
+          </div>
+        )}
+
         <ReactFlow
           ref={reactFlowInstance}
           nodes={filteredNodes}
@@ -411,6 +444,7 @@ export default function SystemMapGraph({
         </ReactFlow>
       </div>
 
+      {/* Toolbar */}
       <div className="graph-toolbar">
         <div className="graph-toolbar-group">
           <label className="graph-search" htmlFor="graph-search">
@@ -468,6 +502,7 @@ export default function SystemMapGraph({
         </div>
       </div>
 
+      {/* Legend */}
       <div className="graph-legend">
         <div className="graph-legend-item">
           <span className="graph-legend-dot" style={{ background: '#34D399' }} />

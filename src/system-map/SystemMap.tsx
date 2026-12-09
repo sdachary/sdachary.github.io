@@ -71,6 +71,14 @@ export default function SystemMap({
   );
   const stageHeight = flowLayout ? flowLayout.contentHeight + 180 : 0;
   const canvasHeight = flowLayout ? flowLayout.contentHeight : 0;
+  // Cache the box dimensions for Flow view to use on remount
+  const cachedBox = useMemo(
+    () =>
+      stageWidth && flowLayout
+        ? { width: stageWidth, height: flowLayout.contentHeight }
+        : { width: 0, height: 0 },
+    [stageWidth, flowLayout]
+  );
 
   // Health polling
   useEffect(() => {
@@ -113,6 +121,7 @@ export default function SystemMap({
     <SystemMapFlow
       onServiceClick={handleServiceClick}
       canvasHeight={canvasHeight}
+      initialBox={cachedBox}
     />
   );
 

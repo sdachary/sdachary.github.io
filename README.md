@@ -7,7 +7,6 @@
 | Path | Content |
 |------|---------|
 | `/` | Homepage SPA — Hero (embeds the System Map), Technical Radar, Selected Work, Trajectory, Footer, legal links |
-| `/manacitra.html` | Standalone infrastructure map — the same `SystemMap` component the Hero embeds, with two views: **Graph** (React Flow constellation topology with search), **Flow** (canvas-animated request paths). Click any service for a detail drawer; health polls every 30 s |
 | `/privacy.html` | DPDP privacy notice |
 | `/terms.html` | Terms of Service |
 
@@ -36,12 +35,11 @@ npm run dev
 | Command | Action |
 |---------|--------|
 | `npm run dev` | Local dev server |
-| `npm run build` | Production build (Vite multi-page: `index` + `manacitra`) |
+| `npm run build` | Production build (Vite single-page: `index`) |
 | `npm run lint` | ESLint check |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint:manacitra` | Validate `public/manacitra/data.json` shape |
 | `npm test` | Run tests (vitest) |
-| `npm run verify` | lint + typecheck + lint:manacitra + test |
+| `npm run verify` | lint + typecheck + test |
 
 ## Env Vars
 

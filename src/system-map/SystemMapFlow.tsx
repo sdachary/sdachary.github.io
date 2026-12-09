@@ -55,9 +55,10 @@ interface Props {
   className?: string;
   onServiceClick?: (service: Service, health: HealthStatus | undefined) => void;
   canvasHeight?: number;
+  initialBox?: { width: number; height: number };
 }
 
-export default function SystemMapFlow({ className = '', onServiceClick, canvasHeight }: Props) {
+export default function SystemMapFlow({ className = '', onServiceClick, canvasHeight, initialBox }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const healthRef = useRef<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
@@ -70,7 +71,7 @@ export default function SystemMapFlow({ className = '', onServiceClick, canvasHe
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [selectedPathId, setSelectedPathId] = useState<string | 'all'>('all');
-  const [box, setBox] = useState({ width: 0, height: 0 });
+  const [box, setBox] = useState(initialBox || { width: 0, height: 0 });
 
   const isPlayingRef = useRef(isPlaying);
   const speedRef = useRef(speed);
@@ -79,7 +80,16 @@ export default function SystemMapFlow({ className = '', onServiceClick, canvasHe
   speedRef.current = speed;
   selectedPathRef.current = selectedPathId;
 
-  const layout = useMemo(() => computeFlowLayout(INFRASTRUCTURE_DATA.zones, box), [box]);
+  const layout = useMemo(() => {
+    // Use box dimensions if available, otherwise measure the container synchronously
+    // The box state is updated by the ResizeObserver, but on first render we may not have dimensions yet
+    const measuredWidth = box.width || (wrapRef.current?.getBoundingClientRect().width || 0);
+    const measuredHeight = box.height || (wrapRef.current?.getBoundingClientRect().height || 0);
+    // If we still have 0 dimensions, use a reasonable default based on the container
+    const width = measuredWidth || 1200;
+    const height = measuredHeight || 600;
+    return computeFlowLayout(INFRASTRUCTURE_DATA.zones, { width, height });
+  }, [box]);
   pillsRef.current = layout.pills;
 
   const serviceIndex = useMemo(() => {
@@ -160,6 +170,7 @@ export default function SystemMapFlow({ className = '', onServiceClick, canvasHe
           : { width: rect.width, height: rect.height }
       );
     };
+    // Measure immediately on mount
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(wrap);
@@ -481,27 +492,6 @@ export default function SystemMapFlow({ className = '', onServiceClick, canvasHe
             ))}
           </select>
         </div>
-      </div>
-
-      <div className="flow-legend" role="list" aria-label="Request paths">
-        {INFRASTRUCTURE_DATA.requestPaths.map(path => {
-          const active = selectedPathId === 'all' || selectedPathId === path.id;
-          return (
-            <button
-              key={path.id}
-              type="button"
-              role="listitem"
-              className={`flow-legend-item ${active ? '' : 'flow-legend-item--dimmed'}`}
-              onClick={() => setSelectedPathId(prev => (prev === path.id ? 'all' : path.id))}
-              aria-pressed={selectedPathId === path.id}
-              style={{ '--path-color': path.color } as React.CSSProperties}
-            >
-              <span className="flow-legend-color" aria-hidden="true" />
-              <span className="flow-legend-label">{path.label}</span>
-              <span className="flow-legend-steps">{path.steps.length} hops</span>
-            </button>
-          );
-        })}
       </div>
     </div>
   );

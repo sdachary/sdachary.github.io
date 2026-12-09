@@ -1,5 +1,5 @@
 /** ============================================================================
- *  INFRASTRUCTURE DATA — Manacitra v2: Architecture + Graph + Flow
+ *  INFRASTRUCTURE DATA — System Map v2: Graph + Flow
  *  Source of truth for the system map hero
  *  ============================================================================ */
 
@@ -46,7 +46,6 @@ export const SERVICES: Service[] = [
 
   // EXTERNAL
   { id: 'github', name: 'GitHub', type: 'scm', logo: 'github', color: '#181717', desc: 'Source control. CI via GitHub Actions.', url: 'https://github.com/sdachary', criticality: 'high' },
-  { id: 'gitlab', name: 'GitLab', type: 'scm', logo: 'gitlab', color: '#fc6d26', desc: 'Mirror & CI. Backup source control.', url: 'https://gitlab.com/sdachary', criticality: 'medium' },
   { id: 'notion', name: 'Notion', type: 'saas', logo: 'notion', color: '#ffffff', desc: 'Task tracking and knowledge base. ACHA Tasks DB.', url: 'https://notion.so', criticality: 'medium', meta: { protocol: 'HTTPS', dataStored: 'Tasks, wiki content', pii: 'No — team workspace', topology: 'External SaaS' } },
   { id: 'jira', name: 'Jira', type: 'saas', logo: 'jira', color: '#0052cc', desc: 'Task tracking and project management. KAN board.', url: 'https://vayalabs.atlassian.net', criticality: 'high' },
 
@@ -154,7 +153,6 @@ export const STATIC_HEALTH: Record<string, HealthStatus> = {
   prayog: { online: true, checked_at: '2026-12-02T18:00:00.000Z' },
   portfolio: { online: true, checked_at: '2026-12-02T18:00:00.000Z' },
   github: { online: true, checked_at: '2026-12-02T18:00:00.000Z' },
-  gitlab: { online: true, checked_at: '2026-12-02T18:00:00.000Z' },
   notion: { online: false, checked_at: '2026-12-02T18:00:00.000Z' },
   jira: { online: true, checked_at: '2026-12-02T18:00:00.000Z' },
   workstation: { online: false, checked_at: '2026-12-02T18:00:00.000Z' },
@@ -171,7 +169,7 @@ export const INFRASTRUCTURE_DATA: InfrastructureData = {
       if (['pg16', 'postgrest', 'sadhan-server', 'gatus'].includes(s.id)) return tier.id === 'data';
       if (['mcp-hub', 'ttyd', 'unbound', 'tailscale', 'fail2ban', 'step-ca', 'coturn'].includes(s.id)) return tier.id === 'ai';
       if (['pihole'].includes(s.id)) return tier.id === 'dns';
-      if (['github', 'gitlab', 'notion', 'jira'].includes(s.id)) return tier.id === 'external';
+      if (['github', 'notion', 'jira'].includes(s.id)) return tier.id === 'external';
       if (['workstation', 'pixel-10a'].includes(s.id)) return tier.id === 'home';
       return false;
     }),

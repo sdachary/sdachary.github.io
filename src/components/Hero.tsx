@@ -104,9 +104,6 @@ export default function Hero({ className = '' }: Props) {
           >
             <span className="status-dot status-dot-online" aria-hidden="true" />
             <span className="hero-live-text">18 of 25 services healthy right now</span>
-            <a href="/manacitra.html" target="_blank" rel="noopener noreferrer" className="hero-live-link">
-              Explore full map <ArrowUpRight size={12} weight="regular" />
-            </a>
           </motion.div>
         </div>
 

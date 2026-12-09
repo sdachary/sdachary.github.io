@@ -22,9 +22,6 @@ function App() {
             <a href="#tech-radar" className="navbar-link">Skills</a>
             <a href="#projects" className="navbar-link">Projects</a>
             <a href="#experience" className="navbar-link">Experience</a>
-            <a href="/manacitra.html" target="_blank" rel="noopener noreferrer" className="navbar-link navbar-cta">
-              Live Map
-            </a>
           </div>
         </div>
       </nav>

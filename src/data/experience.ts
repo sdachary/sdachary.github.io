@@ -35,7 +35,7 @@ export const EXPERIENCE: Experience[] = [
     highlights: [
       'Shipped 9 live and open-source products across SaaS, AI tooling and self-hosted infrastructure — Chitragupta, Sampada, Sadhan, Vishwakarma, Darpan, Udhyam and more',
       'Operate a two-node production homelab: PostgreSQL 16, PostgREST, Pi-hole/Unbound DNS, step-ca internal CA, Gatus monitoring, Cloudflare Tunnels',
-      'Created Manacitra — a live map of the entire estate (this site) with real health checks, dependency graph and animated request flows',
+      'Built the live System Map (this site) with real health checks, dependency graph and animated request flows',
       'Open-sourced Sampada, a debt-to-wealth finance OS; led its Nov 2026 cutover from Rails/Sidekiq/Redis to edge Workers + D1/R2',
     ],
     metrics: [

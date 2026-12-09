@@ -1,29 +1,11 @@
-// Portfolio Worker - Combined contact form + Manacitra architecture data
-import { generateManacitraData } from './manacitra';
+// Portfolio Worker - Contact form
+
 
 export interface Env {
   NOTION_TOKEN?: string;
   NOTION_DATABASE_ID?: string;
   RATE_LIMIT?: KVNamespace;
-  MANACITRA_KV?: KVNamespace;
-  // Manacitra probe env vars
-  ORADB_HOST?: string;
-  ORADB_PORT?: string;
-  ORADB_USER?: string;
-  ORADB_PASSWORD?: string;
-  ORADB_DATABASE?: string;
-  ORADEV_HOST?: string;
-  MCP_HUB_URL?: string;
-  GATUS_URL?: string;
-  TAILSCALE_API_KEY?: string;
-  TAILSCALE_TAILNET?: string;
-  CLOUDFLARE_API_TOKEN?: string;
-  CLOUDFLARE_ACCOUNT_ID?: string;
   GITHUB_TOKEN?: string;
-  JIRA_URL?: string;
-  JIRA_EMAIL?: string;
-  JIRA_API_TOKEN?: string;
-  PROMETHEUS_URL?: string;
 }
 
 const ALLOWED_ORIGINS = ['https://sdachary.github.io', 'http://localhost:5173', 'http://localhost:4173'];
@@ -185,36 +167,6 @@ async function handleContact(request: Request, env: Env): Promise<Response> {
   }
 }
 
-// Manacitra data handler
-async function handleManacitra(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
-  const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Content-Type': 'application/json',
-    'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
-  };
-
-  if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: corsHeaders });
-  }
-
-  if (request.method !== 'GET') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405, headers: corsHeaders });
-  }
-
-  const forceRefresh = url.searchParams.get('refresh') === '1';
-
-  try {
-    const data = await generateManacitraData(env, forceRefresh);
-    return new Response(JSON.stringify(data, null, 2), { headers: corsHeaders });
-  } catch (e) {
-    console.error('Manacitra data generation failed:', e);
-    return new Response(JSON.stringify({ error: 'Internal error', detail: String(e) }), { status: 500, headers: corsHeaders });
-  }
-}
-
 // Health check handler
 async function handleHealth(): Promise<Response> {
   const corsHeaders = {
@@ -352,9 +304,6 @@ export default {
     const path = url.pathname;
 
     // Route based on path
-    if (path === '/api/manacitra' || path === '/api/manacitra/') {
-      return handleManacitra(request, env);
-    }
     if (path === '/api/contact' || path === '/api/contact/') {
       return handleContact(request, env);
     }
