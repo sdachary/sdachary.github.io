@@ -179,7 +179,7 @@ async function handleHealth(): Promise<Response> {
 
 // GitHub stats handler
 async function handleGitHubStats(env: Env): Promise<Response> {
-  const corsHeaders = {
+  const corsHeaders: Record<string, string> = {
     'Access-Control-Allow-Origin': '*',
     'Content-Type': 'application/json',
     'Cache-Control': 'public, max-age=3600, stale-while-revalidate=7200',
@@ -192,9 +192,6 @@ async function handleGitHubStats(env: Env): Promise<Response> {
     });
   }
 
-  // Debug: log token prefix
-  console.log('GITHUB_TOKEN prefix:', env.GITHUB_TOKEN?.substring(0, 10));
-
   try {
     const headers = {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
@@ -203,7 +200,7 @@ async function handleGitHubStats(env: Env): Promise<Response> {
     };
 
     // Fetch user repos to calculate language stats
-    const reposRes = await fetch('https://api.github.com/user/repos?per_page=100&sort=updated&affiliation=owner', { headers });
+    const reposRes = await fetch('https://api.github.com/user/repos?per_page=100&sort=updated&affiliation=owner&visibility=public', { headers });
     if (!reposRes.ok) {
       const errorText = await reposRes.text();
       console.error('GitHub repos fetch failed:', reposRes.status, errorText);
@@ -224,7 +221,8 @@ async function handleGitHubStats(env: Env): Promise<Response> {
     }> = [];
 
     for (const repo of repos.slice(0, 30)) { // Limit to 30 most recent repos
-      if (repo.fork) continue;
+      // This response is public: never include a private repo, whatever the token can see.
+      if (repo.fork || repo.private) continue;
 
       // Get languages for this repo
       const langRes = await fetch(`https://api.github.com/repos/${repo.full_name}/languages`, { headers });
@@ -290,7 +288,7 @@ async function handleGitHubStats(env: Env): Promise<Response> {
     return new Response(JSON.stringify({ languages, topRepos: repoStats.slice(0, 10) }), { headers: corsHeaders });
   } catch (e) {
     console.error('GitHub stats fetch failed:', e);
-    return new Response(JSON.stringify({ error: 'Failed to fetch GitHub stats', detail: String(e) }), {
+    return new Response(JSON.stringify({ error: 'Failed to fetch GitHub stats' }), {
       status: 500,
       headers: corsHeaders,
     });

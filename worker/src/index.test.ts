@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import worker, { isRateLimited, isRateLimitedLocal, type Env } from './index'
 
 function mockKv(): Env['RATE_LIMIT'] {
@@ -82,5 +82,37 @@ describe('contact worker', () => {
     }
     const blocked = await worker.fetch(post({ ...valid, website: 'bot' }, ip), env)
     expect(blocked.status).toBe(429)
+  })
+})
+
+describe('github stats', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const stats = () => worker.fetch(new Request('https://portfolio-worker.example/api/github-stats'), { GITHUB_TOKEN: 'ghp_secret' })
+  const repo = (name: string, isPrivate: boolean) => ({
+    name, full_name: `sdachary/${name}`, private: isPrivate, fork: false,
+    html_url: `https://github.com/sdachary/${name}`, stargazers_count: 0, forks_count: 0, updated_at: '2026-12-01T00:00:00Z',
+  })
+
+  it('never publishes a private repo or its languages', async () => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url)
+      if (url.includes('/user/repos')) return Response.json([repo('open', false), repo('secret-client', true)])
+      return Response.json(url.includes('secret-client') ? { Ruby: 10 } : { Python: 10 })
+    })
+    const text = await (await stats()).text()
+    expect(text).not.toContain('secret-client')
+    expect(text).not.toContain('Ruby')
+    expect(calls[0]).toContain('visibility=public')
+  })
+
+  it('does not echo the upstream error to the caller', async () => {
+    vi.stubGlobal('fetch', async () => new Response('upstream says no', { status: 401 }))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await stats()
+    expect(res.status).toBe(500)
+    expect(await res.text()).not.toContain('upstream says no')
+    vi.restoreAllMocks()
   })
 })
