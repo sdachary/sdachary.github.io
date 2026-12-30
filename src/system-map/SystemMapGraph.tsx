@@ -13,6 +13,7 @@ import {
   useEdgesState,
   type Edge,
   type Node,
+  type ReactFlowInstance,
   Handle,
   Position,
   BaseEdge,
@@ -41,7 +42,15 @@ const ServiceNode = ({ data }: { data: ServiceNodeData }) => {
   return (
     <div
       className={`graph-orb graph-orb--${status}`}
+      role="button"
+      tabIndex={0}
+      aria-label={`${service.name}, ${service.type}, ${status === 'unknown' ? 'status unknown' : status}`}
       onClick={() => onClick?.(service, health)}
+      onKeyDown={e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        onClick?.(service, health);
+      }}
       title={`${service.name} · ${service.type}`}
     >
       <Handle type="target" position={Position.Top} className="graph-orb-handle" />
@@ -176,7 +185,7 @@ export default function SystemMapGraph({
   const [selectedPathId, setSelectedPathId] = useState<string | 'all'>('all');
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [isReady, setIsReady] = useState(false);
-  const reactFlowInstance = useRef<any>(null);
+  const reactFlowInstance = useRef<ReactFlowInstance<any, any> | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const fittedRef = useRef('');
 
@@ -411,7 +420,9 @@ export default function SystemMapGraph({
         )}
 
         <ReactFlow
-          ref={reactFlowInstance}
+          onInit={instance => { reactFlowInstance.current = instance; }}
+          nodesFocusable={false}
+          edgesFocusable={false}
           nodes={filteredNodes}
           edges={edgesWithHighlight}
           onNodesChange={onNodesChange}
@@ -515,23 +526,6 @@ export default function SystemMapGraph({
         <div className="graph-legend-item">
           <span className="graph-legend-dot" style={{ background: '#FBBF24' }} />
           <span>Unknown</span>
-        </div>
-        <div className="graph-legend-divider" />
-        <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: '#ef4444' }} />
-          <span>Critical</span>
-        </div>
-        <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: '#f59e0b' }} />
-          <span>High</span>
-        </div>
-        <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: '#3b82f6' }} />
-          <span>Medium</span>
-        </div>
-        <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: '#94a3b8' }} />
-          <span>Low</span>
         </div>
       </div>
     </div>

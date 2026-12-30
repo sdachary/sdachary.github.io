@@ -783,7 +783,9 @@ body {
 }
 .radar-tab:hover { color: var(--color-fg); }
 .radar-tab.active { background: var(--color-bg-elevated); color: var(--color-fg); box-shadow: var(--shadow-sm); }
-.radar-visualization { display: flex; justify-content: center; padding-block: var(--space-2); }
+.radar-visualization { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); padding-block: var(--space-2); }
+.radar-visualization .skill-ring { flex: 1 1 88px; min-width: 0; }
+.radar-visualization .skill-ring-name { overflow-wrap: anywhere; }
 .radar-svg { width: 100%; max-width: 330px; height: auto; }
 
 /* Motion-led radial skill rings — each ring fills to the skill level.
@@ -838,7 +840,6 @@ body {
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-fg);
-  white-space: nowrap;
 }
 
 .radar-visualization .skill-ring-level {

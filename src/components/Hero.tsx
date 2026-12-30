@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { Icon } from './IconMap';
 import SystemMap from '../system-map/SystemMap';
+import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
 import type { Service, HealthStatus } from '../types';
 
 const TYPE_ICONS: Record<string, string> = {
@@ -28,6 +29,12 @@ const TYPE_ICONS: Record<string, string> = {
   saas: 'cloud',
   host: 'harddrive',
 };
+
+// The health data is a static snapshot, so say when it was taken.
+const { stats, health } = INFRASTRUCTURE_DATA;
+const SNAPSHOT_DATE = new Date(Object.values(health)[0].checked_at).toLocaleDateString('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
 
 interface Props {
   className?: string;
@@ -103,7 +110,7 @@ export default function Hero({ className = '' }: Props) {
             transition={{ duration: 0.5, delay: 0.5 }}
           >
             <span className="status-dot status-dot-online" aria-hidden="true" />
-            <span className="hero-live-text">18 of 25 services healthy right now</span>
+            <span className="hero-live-text">{stats.online} of {stats.total_services} services up at the {SNAPSHOT_DATE} snapshot</span>
           </motion.div>
         </div>
 

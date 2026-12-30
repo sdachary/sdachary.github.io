@@ -17,6 +17,8 @@ import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
 import SystemMapFlow from './SystemMapFlow';
 import { computeFlowLayout } from './flow-layout';
 import { apiUrl } from '../config/api';
+import { normalizeHealth } from './health';
+import { SERVICE_TYPE_ICONS } from './service-icons';
 import './SystemMap.css';
 
 // --- Lazy load the heavier view ---
@@ -87,7 +89,7 @@ export default function SystemMap({
         const res = await fetch(apiUrl('/api/health'));
         if (res.ok) {
           const data = await res.json();
-          setHealth(data);
+          setHealth(prev => normalizeHealth(data, prev));
         }
       } catch {
         // Use static
@@ -97,6 +99,46 @@ export default function SystemMap({
     const interval = setInterval(fetchHealth, 30000);
     return () => clearInterval(interval);
   }, []);
+
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    setSelectedServiceId(null);
+  };
+
+  // While the drawer is open: focus it, keep Tab inside it, close on Escape,
+  // and hand focus back to whatever opened it.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.querySelector<HTMLElement>('button')?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeDrawer();
+        return;
+      }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const items = panelRef.current.querySelectorAll<HTMLElement>('button, a[href]');
+      const first = items[0];
+      const last = items[items.length - 1];
+      // Clicking plain text in the panel moves focus to <body>; pull it back.
+      if (!panelRef.current.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      opener?.focus();
+    };
+  }, [drawerOpen]);
 
   const handleServiceClick = (service: Service, svcHealth: HealthStatus | undefined) => {
     setSelectedServiceId(service.id);
@@ -140,6 +182,9 @@ export default function SystemMap({
       {/* Main map */}
       <div
         ref={stageRef}
+        id={`view-panel-${view}`}
+        role="tabpanel"
+        aria-labelledby={`view-tab-${view}`}
         className="system-map-container"
         style={stageHeight ? { height: `${stageHeight}px` } : undefined}
       >
@@ -158,7 +203,7 @@ export default function SystemMap({
               onClick={e => { e.preventDefault(); setView(id); setSelectedServiceId(null); setDrawerOpen(false); }}
               role="tab"
               aria-selected={view === id}
-              aria-controls={`view-panel-${id}`}
+              aria-controls={view === id ? `view-panel-${id}` : undefined}
               id={`view-tab-${id}`}
             >
               <Icon name={icon as any} size={12} weight="regular" style={{ marginRight: 6 }} aria-hidden="true" />
@@ -171,9 +216,13 @@ export default function SystemMap({
       {/* Detail drawer */}
       <AnimatePresence>
         {drawerOpen && selectedService && (
-          <div className="system-map__drawer" onClick={() => { setDrawerOpen(false); setSelectedServiceId(null); }}>
-            <div className="system-map__drawer-backdrop" />
+          <div className="system-map__drawer">
+            <div className="system-map__drawer-backdrop" onClick={closeDrawer} />
             <motion.div
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="drawer-service-name"
               className="system-map__drawer-panel open"
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
@@ -186,10 +235,10 @@ export default function SystemMap({
                     className="drawer-service-icon"
                     style={{ background: `${selectedService.color}20` }}
                   >
-                    <Icon name={selectedService.type as any} size={24} color={selectedService.color} weight="regular" aria-hidden="true" />
+                    <Icon name={SERVICE_TYPE_ICONS[selectedService.type] ?? 'server'} size={24} color={selectedService.color} weight="regular" aria-hidden="true" />
                   </div>
                   <div>
-                    <h3 className="drawer-service-name">{selectedService.name}</h3>
+                    <h3 id="drawer-service-name" className="drawer-service-name">{selectedService.name}</h3>
                     <div className="drawer-service-meta">
                       <span className="badge" style={{ borderColor: selectedService.color, color: selectedService.color, background: `${selectedService.color}20` }}>
                         {selectedService.type}
@@ -202,7 +251,7 @@ export default function SystemMap({
                 </div>
                 <button
                   className="btn-ghost"
-                  onClick={() => { setDrawerOpen(false); setSelectedServiceId(null); }}
+                  onClick={closeDrawer}
                   aria-label="Close"
                 >
                   <X size={20} weight="bold" />

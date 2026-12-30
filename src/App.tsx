@@ -14,7 +14,7 @@ function App() {
     <>
       <nav className="navbar" role="navigation" aria-label="Main navigation">
         <div className="container-wide navbar-inner">
-          <a href="/" className="navbar-brand" aria-label="Home">
+          <a href="/" className="navbar-brand" aria-label="SDA Deepak Achary, home">
             <span className="navbar-logo">SDA</span>
             <span className="navbar-name">Deepak Achary</span>
           </a>

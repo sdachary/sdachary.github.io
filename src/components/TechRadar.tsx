@@ -130,6 +130,7 @@ function SkillRing({ skill, color, index, isVisible }: SkillRingProps) {
 
 export default function TechRadar({ className = '' }: Props) {
   const [githubStats, setGithubStats] = useState<{ languages: LanguageStat[] } | null>(null);
+  const [statsFailed, setStatsFailed] = useState(false);
   const [activeQuadrant, setActiveQuadrant] = useState<string>('languages');
   const [quadrantVisible, setQuadrantVisible] = useState(false);
   const activeQuadrantColor = RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.color ?? RADAR_QUADRANTS[0].color;
@@ -139,12 +140,14 @@ export default function TechRadar({ className = '' }: Props) {
     const fetchStats = async () => {
       try {
         const res = await fetch(apiUrl('/api/github-stats'));
-        if (res.ok) {
-          const data = await res.json();
+        const data = res.ok ? await res.json() : null;
+        if (Array.isArray(data?.languages) && data.languages.length > 0) {
           setGithubStats(data);
+        } else {
+          setStatsFailed(true);
         }
       } catch {
-        // Fallback to static
+        setStatsFailed(true);
       }
     };
     fetchStats();
@@ -187,7 +190,7 @@ export default function TechRadar({ className = '' }: Props) {
                       onClick={() => setActiveQuadrant(q.id)}
                       role="tab"
                       aria-selected={activeQuadrant === q.id}
-                      aria-controls={`radar-panel-${q.id}`}
+                      aria-controls={activeQuadrant === q.id ? `radar-panel-${q.id}` : undefined}
                       id={`radar-tab-${q.id}`}
                     >
                       <Icon name={q.icon as any} size={14} weight="regular" aria-hidden="true" />
@@ -197,7 +200,10 @@ export default function TechRadar({ className = '' }: Props) {
                 </div>
               </div>
 
-              <div className="radar-visualization" role="img" aria-label={`Skill ring visualization for ${RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.label}. Each ring fills to the skill level; hover for years of experience.`}>
+              <div
+                id={`radar-panel-${activeQuadrant}`}
+                className="radar-visualization"
+                role="tabpanel" aria-label={`Skill rings for ${RADAR_QUADRANTS.find(q => q.id === activeQuadrant)?.label}`}>
                 {skills.map((skill, i) => (
                   <SkillRing
                     key={skill.name}
@@ -255,7 +261,7 @@ export default function TechRadar({ className = '' }: Props) {
                 </a>
               </div>
 
-              {githubStats && githubStats.languages.length > 0 ? (
+              {githubStats ? (
                 <div className="github-languages">
                   <h4>Languages by bytes — GitHub</h4>
                   <div className="github-logo-grid">
@@ -289,7 +295,7 @@ export default function TechRadar({ className = '' }: Props) {
                     })}
                   </div>
                 </div>
-              ) : (
+              ) : statsFailed ? null : (
                 <div className="github-loading" aria-hidden="true">
                   <div className="github-skeleton" />
                   <div className="github-skeleton" />
