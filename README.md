@@ -6,11 +6,7 @@
 
 | Path | Content |
 |------|---------|
-| `/` | Homepage SPA — Hero (embeds the System Map), Technical Radar, Selected Work, Trajectory, Footer, legal links |
-| `/privacy.html` | DPDP privacy notice |
-| `/terms.html` | Terms of Service |
-
-Cookie banner (`public/cookie-banner.js`): informational essential-only notice (DPDP — no consent needed for essential cookies); auto-dismissed on first scroll or Accept/Reject; choice persisted in `localStorage['acharylab-cookie-consent']`.
+| `/` | Homepage SPA: Hero (embeds the System Map), Technical Radar, Selected Work, Trajectory, Footer |
 
 ## Stack
 
@@ -18,8 +14,7 @@ Cookie banner (`public/cookie-banner.js`): informational essential-only notice (
 |-------|-----------|
 | Runtime | Node.js |
 | Framework | Vite + React + TypeScript |
-| Database | Notion (contact submissions via `portfolio-contact` CF Worker) |
-| Analytics | Plausible (cookieless) |
+| Backend | Cloudflare Worker (`worker/`): contact, health ping, GitHub stats |
 | Deploy | GitHub Pages (`.github/workflows/deploy.yml`, Actions build) |
 
 ## Quick Start
@@ -43,7 +38,9 @@ npm run dev
 
 ## Env Vars
 
-None required for contact — the form posts to the hardcoded `portfolio-contact` Worker endpoint (CORS allows the GitHub Pages origin). Worker's `NOTION_TOKEN` is a Wrangler secret, not a repo value.
+None for the site. The Worker takes `NOTION_TOKEN` and `GITHUB_TOKEN` as Wrangler secrets. The site has no contact form; visitors use the `mailto:` link.
+
+The Worker is not deployed by CI: run `npx wrangler deploy` in `worker/` after changing it.
 
 ## License
 
