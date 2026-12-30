@@ -117,13 +117,13 @@
               box-shadow var(--duration-normal) var(--ease-spring);
 }
 
-.view-tab:hover {
+.view-tab:not(.active):hover {
   color: var(--color-fg);
 }
 
 .view-tab.active {
-  background: var(--color-bg);
-  color: var(--color-fg);
+  background: var(--color-fg);
+  color: var(--color-bg-elevated);
   box-shadow: var(--shadow-sm);
 }
 
