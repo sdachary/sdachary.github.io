@@ -54,6 +54,8 @@ export interface Connection {
   to: string;
   label: string;
   type?: 'sync' | 'async' | 'stream' | 'dns';
+  /** What happens to `from` when `to` fails. */
+  onFailure: 'down' | 'degraded' | 'none';
 }
 
 /** Full infrastructure data */

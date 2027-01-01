@@ -41,5 +41,5 @@ Visitor decides: "This person ships production systems at scale" → clicks cont
 
 ## Current Stack
 - React 19 + Vite + Tailwind v4 + Motion (Framer Motion)
-- @xyflow/react for Graph view
+- Graph view: hand-rolled canvas 3D board on the light palette (no graph library)
 - Phosphor Icons, self-hosted Geist fonts

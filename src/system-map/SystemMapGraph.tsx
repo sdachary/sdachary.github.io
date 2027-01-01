@@ -1,531 +1,692 @@
 /** ============================================================================
  *  SYSTEM MAP — GRAPH VIEW
- *  Dark constellation topology on React Flow. Orbs with glyphs instead of cards.
+ *  The system as a 3D circuit board: a platform per tier, a block per service,
+ *  traces between them. Turn it, follow a request, or pull the plug.
+ *  The drawing is on canvas; every service is a real button positioned over it.
  *  ============================================================================ */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ReactFlow,
-  Background,
-  Controls,
-  MiniMap,
-  useNodesState,
-  useEdgesState,
-  type Edge,
-  type Node,
-  type ReactFlowInstance,
-  Handle,
-  Position,
-  BaseEdge,
-  EdgeLabelRenderer,
-} from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
 import { Icon } from '../components/IconMap';
 import type { Service, HealthStatus } from '../types';
-import { INFRASTRUCTURE_DATA, TIERS } from '../data/infrastructure';
-import { SERVICE_TYPE_ICONS, ZONE_ICONS } from './service-icons';
-import { computeGraphLayout, type Point } from './graph-layout';
-import './SystemMap.css';
+import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
+import { SERVICE_TYPE_ICONS } from './service-icons';
+import { along, blastRadius, layoutBoard, project, route, type Camera, type Projected, type Vec } from './graph-model';
+import './SystemMapGraph.css';
 
-// --- Custom Nodes ---
-interface ServiceNodeData extends Record<string, unknown> {
-  service: Service;
-  health: HealthStatus | undefined;
-  onClick?: (service: Service, health: HealthStatus | undefined) => void;
-}
-
-const ServiceNode = ({ data }: { data: ServiceNodeData }) => {
-  const { service, health, onClick } = data;
-  const isOnline = health?.online;
-  const status = isOnline ? 'online' : isOnline === false ? 'offline' : 'unknown';
-
-  return (
-    <div
-      className={`graph-orb graph-orb--${status}`}
-      role="button"
-      tabIndex={0}
-      aria-label={`${service.name}, ${service.type}, ${status === 'unknown' ? 'status unknown' : status}`}
-      onClick={() => onClick?.(service, health)}
-      onKeyDown={e => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        onClick?.(service, health);
-      }}
-      title={`${service.name} · ${service.type}`}
-    >
-      <Handle type="target" position={Position.Top} className="graph-orb-handle" />
-      <Handle type="source" position={Position.Bottom} className="graph-orb-handle" />
-
-      <span className="graph-orb-glyph">
-        <Icon name={SERVICE_TYPE_ICONS[service.type] ?? 'server'} size={18} weight="regular" aria-hidden="true" />
-      </span>
-      <span className="graph-orb-dot" />
-      <span className="graph-orb-label">{service.name}</span>
-      <span className="graph-orb-type">{service.type}</span>
-    </div>
-  );
-};
-
-interface ZoneLabelData extends Record<string, unknown> {
-  label: string;
-  subtitle: string;
-  icon: string;
-}
-
-/** A cluster caption: glyph plus zone name, floating over the orbs. */
-const ZoneLabel = ({ data }: { data: ZoneLabelData }) => (
-  <div className="graph-cluster-label">
-    <span className="graph-cluster-icon">
-      <Icon name={data.icon as any} size={12} weight="regular" aria-hidden="true" />
-    </span>
-    <span className="graph-cluster-name">{data.label}</span>
-    <span className="graph-cluster-sub">{data.subtitle}</span>
-  </div>
+const { zones, connections, requestPaths } = INFRASTRUCTURE_DATA;
+const SERVICES = zones.flatMap(z => z.services.map(s => ({ service: s, zone: z })));
+const BY_ID = new Map(SERVICES.map(s => [s.service.id, s]));
+const DEGREE = new Map(
+  SERVICES.map(({ service }) => [service.id, connections.filter(c => c.from === service.id || c.to === service.id).length])
 );
 
-/** A soft disc behind a cluster, so the zones read as constellations. */
-const ClusterHalo = ({ data }: { data: { radius: number } }) => (
-  <div
-    className="graph-cluster-halo"
-    style={{ width: data.radius * 2.4, height: data.radius * 2.4 }}
-    aria-hidden="true"
-  />
-);
+const HOME_YAW = -0.3;
+const homeYaw = (width: number) => (width < 560 ? -0.16 : HOME_YAW);
+const homePitch = (width: number) => (width < 560 ? 0.98 : 0.66);
+const ORIGIN: Vec = { x: 0, y: 0, z: 0 };
+const HOP_MS = 1600;
+const FAIL = '#B91C1C';
+const ACCENT = '#C2410C';
+/** Half the footprint of a service block, and the thickness of a platform. */
+const HALF = 0.16;
+const SLAB = 0.08;
+/** The more a service is connected, the taller it stands. */
+const heightOf = (id: string) => Math.min(0.13 + DEGREE.get(id)! * 0.05, 0.5);
 
-// --- Custom Edge ---
-interface EdgeData extends Record<string, unknown> {
-  connection?: { from: string; to: string; label?: string };
-  from: Point;
-  to: Point;
-  isHighlighted?: boolean;
-  isWarm?: boolean;
-  isOnPath?: boolean;
-  pathColor?: string;
-}
+/** Faces of a block or platform: top, then the two shades its sides take. */
+type Skin = { top: string; light: string; dark: string; edge: string };
+const SKINS: Record<'plain' | 'hub' | 'picked' | 'down' | 'degraded' | 'platform', Skin> = {
+  plain: { top: '#FFFFFF', light: '#E7E5E0', dark: '#CFCAC1', edge: '#57534E' },
+  hub: { top: '#35302D', light: '#292524', dark: '#161412', edge: '#161412' },
+  picked: { top: '#C2410C', light: '#9A3412', dark: '#762A0F', edge: '#762A0F' },
+  down: { top: '#B91C1C', light: '#991B1B', dark: '#741515', edge: '#741515' },
+  degraded: { top: '#FEF3C7', light: '#FDE68A', dark: '#EBCB62', edge: '#B45309' },
+  platform: { top: '#FFFFFF', light: '#E7E5E0', dark: '#D6D3CD', edge: '#BDB8AF' },
+};
 
-const ServiceEdge = ({ data }: { data: EdgeData }) => {
-  const { connection, from, to, isHighlighted, isWarm, isOnPath, pathColor } = data;
-  const isHealthy = connection
-    ? INFRASTRUCTURE_DATA.health[connection.from]?.online && INFRASTRUCTURE_DATA.health[connection.to]?.online
-    : true;
-
-  const dx = to.x - from.x;
-  const path = `M ${from.x} ${from.y} C ${from.x + dx * 0.45} ${from.y}, ${from.x + dx * 0.55} ${to.y}, ${to.x} ${to.y}`;
-  const labelX = (from.x + to.x) / 2;
-  const labelY = (from.y + to.y) / 2;
-
-  const stroke = isOnPath
-    ? (pathColor || 'var(--map-accent)')
-    : isHighlighted || isWarm
-      ? 'var(--map-accent)'
-      : isHealthy ? 'rgba(237, 234, 228, 0.30)' : 'rgba(237, 234, 228, 0.12)';
-
-  return (
-    <>
-      <BaseEdge
-        path={path}
-        style={{
-          stroke,
-          strokeWidth: isOnPath ? 2 : isHighlighted || isWarm ? 1.8 : 1.1,
-          strokeOpacity: isOnPath ? 1 : isHighlighted || isWarm ? 0.95 : isHealthy ? 0.75 : 0.35,
-          strokeLinecap: 'round',
-          filter: isOnPath || isHighlighted ? 'drop-shadow(0 0 6px rgba(232, 122, 78, 0.6))' : 'none',
-          transition: 'stroke 200ms, stroke-width 200ms, filter 200ms',
-        }}
-      />
-      {(isOnPath || isHighlighted) && connection?.label && (
-        <EdgeLabelRenderer>
-          <div
-            className={`graph-edge-label ${isOnPath ? 'graph-edge-label--on-path' : ''}`}
-            style={{
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-              ...(isOnPath && pathColor ? { color: pathColor, borderColor: pathColor } : {}),
-            }}
-          >
-            {connection.label}
-          </div>
-        </EdgeLabelRenderer>
-      )}
-    </>
+/** Positions and platforms, for a wide screen or a tall one. */
+function buildScene(tall: boolean) {
+  const layout = layoutBoard(zones, tall);
+  const corners = [...layout.zones.values()].flatMap(p =>
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ x: p.x + (i * p.w) / 2, y: 0, z: p.z + (j * p.d) / 2 }))
   );
-};
+  return { layout, corners };
+}
+const WIDE = buildScene(false);
+const TALL = buildScene(true);
+const sceneFor = (width: number) => (width < 560 ? TALL : WIDE);
 
-type MapNode = Node;
+const ZONE_NAMES: Record<string, string> = { edge: 'Edge', data: 'Data', ai: 'AI', dns: 'DNS', external: 'External', home: 'Home' };
 
-const nodeTypes = {
-  service: ServiceNode,
-  zoneLabel: ZoneLabel,
-  halo: ClusterHalo,
-};
-const edgeTypes = { 'service-edge': ServiceEdge };
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const nameOf = (id: string) => BY_ID.get(id)?.service.name ?? id;
+const list = (ids: Set<string>) => [...ids].map(nameOf).join(', ');
 
-// --- Graph View Component ---
 interface Props {
   className?: string;
+  health?: Record<string, HealthStatus>;
   onServiceClick?: (service: Service, health: HealthStatus | undefined) => void;
-  selectedServiceId?: string | null;
-  hoveredServiceId?: string | null;
-  onHover?: (serviceId: string | null) => void;
 }
 
-const ORB_W = 132;
-const ORB_H = 96;
+export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE_DATA.health, onServiceClick }: Props) {
+  const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pulled, setPulled] = useState<string | null>(null);
+  const [tour, setTour] = useState<{ id: string; hop: number } | null>(null);
+  const [zoneId, setZoneId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [spinning, setSpinning] = useState(!reduced);
 
-export default function SystemMapGraph({
-  className = '',
-  onServiceClick,
-  selectedServiceId,
-  hoveredServiceId,
-  onHover,
-}: Props) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-  const [filterTier, setFilterTier] = useState<string | 'all'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPathId, setSelectedPathId] = useState<string | 'all'>('all');
-  const [box, setBox] = useState({ width: 0, height: 0 });
-  const [isReady, setIsReady] = useState(false);
-  const reactFlowInstance = useRef<ReactFlowInstance<any, any> | null>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const fittedRef = useRef('');
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const nodeEls = useRef(new Map<string, HTMLButtonElement>());
+  const zoneEls = useRef(new Map<string, HTMLButtonElement>());
+  const cam = useRef<Camera>({ yaw: HOME_YAW, pitch: homePitch(1280), zoom: 1, target: { ...ORIGIN } });
+  const userZoom = useRef(1);
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const lock = useRef({ id: '', at: 0 });
+  // Hold still while a mouse is over the map, so nothing moves out from under it.
+  const mouseOver = useRef(false);
 
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const measure = () => {
-      const rect = el.getBoundingClientRect();
-      setBox(prev =>
-        Math.abs(prev.width - rect.width) < 1 && Math.abs(prev.height - rect.height) < 1
-          ? prev
-          : { width: rect.width, height: rect.height }
-      );
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const impact = useMemo(() => (pulled ? blastRadius(pulled, connections) : null), [pulled]);
+  const path = tour ? requestPaths.find(p => p.id === tour.id)! : null;
 
-  const layout = useMemo(
-    () => computeGraphLayout(INFRASTRUCTURE_DATA.zones, box.width, box.height),
-    [box]
-  );
+  // The draw loop reads the latest state from here without restarting.
+  const view = useRef({ selected, hovered, pulled, impact, tour, path, zoneId, query, spinning, health, hopStarted: 0 });
+  Object.assign(view.current, { selected, hovered, pulled, impact, tour, path, zoneId, query, spinning, health });
+  // Each block eases toward its height, so the board can rise, sink and lift.
+  const heights = useRef(new Map<string, number>());
+  const pulledAt = useRef(0);
+  useEffect(() => { pulledAt.current = performance.now(); }, [pulled]);
 
-  // Mark as ready once we have a valid layout
-  useEffect(() => {
-    if (layout.points.size > 0) {
-      setIsReady(true);
-    }
-  }, [layout]);
+  const reset = () => {
+    setSelected(null);
+    setPulled(null);
+    setTour(null);
+    setZoneId(null);
+    setQuery('');
+    userZoom.current = 1;
+    const width = stageRef.current?.clientWidth ?? 1280;
+    Object.assign(cam.current, { yaw: homeYaw(width), pitch: homePitch(width) });
+    setSpinning(!reduced);
+  };
 
-  // Build nodes/edges from infrastructure data
-  useEffect(() => {
-    if (!layout.points.size) return;
-    const newNodes: MapNode[] = [];
+  const pick = (id: string) => {
+    setTour(null);
+    setZoneId(null);
+    setSelected(id);
+    // While simulating, clicking another service moves the failure there.
+    if (pulled) setPulled(id);
+  };
 
-    layout.clusters.forEach(cluster => {
-      const zone = INFRASTRUCTURE_DATA.zones.find(z => z.id === cluster.id);
-      if (!zone) return;
-      newNodes.push({
-        id: `halo-${cluster.id}`,
-        type: 'halo',
-        position: { x: cluster.anchor.x - cluster.radius * 1.2, y: cluster.anchor.y - cluster.radius * 1.2 },
-        data: { radius: cluster.radius },
-        draggable: false,
-        selectable: false,
-        focusable: false,
-        zIndex: -2,
-      } as Node);
+  const startTour = (id: string) => {
+    setSelected(null);
+    setPulled(null);
+    setZoneId(null);
+    setQuery('');
+    view.current.hopStarted = performance.now();
+    setTour(tour?.id === id ? null : { id, hop: 0 });
+  };
 
-      const caption = layout.labels.get(cluster.id);
-      newNodes.push({
-        id: `zone-${cluster.id}`,
-        type: 'zoneLabel',
-        position: {
-          x: (caption?.x ?? cluster.anchor.x) - ORB_W / 2,
-          y: (caption?.y ?? cluster.anchor.y) - 16,
-        },
-        data: {
-          label: zone.label,
-          subtitle: zone.subtitle,
-          icon: ZONE_ICONS[zone.id] ?? 'stack',
-        },
-        draggable: false,
-        selectable: false,
-        focusable: false,
-        zIndex: -1,
-      } as Node);
+  const stepTour = () => {
+    view.current.hopStarted = performance.now();
+    setTour(t => {
+      if (!t) return t;
+      const hops = requestPaths.find(p => p.id === t.id)!.steps.length - 1;
+      return { ...t, hop: (t.hop + 1) % hops };
     });
+  };
 
-    INFRASTRUCTURE_DATA.zones.forEach(zone => {
-      zone.services.forEach(service => {
-        const point = layout.points.get(service.id);
-        if (!point) return;
-        newNodes.push({
-          id: service.id,
-          type: 'service',
-          position: { x: point.x - ORB_W / 2, y: point.y - ORB_H / 2 + 14 },
-          data: {
-            service,
-            health: INFRASTRUCTURE_DATA.health[service.id],
-            onClick: onServiceClick,
-          },
-          draggable: false,
-        } as Node<ServiceNodeData>);
-      });
-    });
-
-    const newEdges: Edge[] = INFRASTRUCTURE_DATA.connections.flatMap(conn => {
-      const from = layout.points.get(conn.from);
-      const to = layout.points.get(conn.to);
-      if (!from || !to) return [];
-      return [{
-        id: `${conn.from}-${conn.to}`,
-        source: conn.from,
-        target: conn.to,
-        type: 'service-edge',
-        data: { connection: conn, from, to },
-        animated: false,
-        style: { pointerEvents: 'none' },
-      }];
-    });
-
-    setNodes(newNodes);
-    setEdges(newEdges);
-  }, [layout, setNodes, setEdges, onServiceClick]);
-
-  // Fit once per canvas size (not on every filter change: the reader's pan
-  // should survive filtering).
   useEffect(() => {
-    if (!box.width || !box.height) return;
-    const key = `${Math.round(box.width)}x${Math.round(box.height)}`;
-    if (fittedRef.current === key) return;
-    fittedRef.current = key;
-    const id = window.setTimeout(() => {
-      if (layout.mode === 'constellation') {
-        reactFlowInstance.current?.fitView({ padding: 0.06, duration: 300 });
-      } else {
-        // The row layout is taller than the canvas: start at the top and let
-        // the reader pan, instead of shrinking the orbs to illegibility.
-        reactFlowInstance.current?.setViewport({ x: 0, y: 0, zoom: 1 }, { duration: 300 });
-      }
-    }, 80);
+    if (!tour || reduced) return;
+    const id = window.setTimeout(stepTour, HOP_MS);
     return () => window.clearTimeout(id);
-  }, [box, layout.mode]);
+  }, [tour, reduced]);
 
-  // Filter nodes/edges based on tier filter and search
-  const filteredNodes = useMemo(() => {
-    return nodes.filter(node => {
-      if (node.type === 'halo' || node.type === 'zoneLabel') {
-        const zoneId = node.id.replace(/^(halo|zone)-/, '');
-        const zone = INFRASTRUCTURE_DATA.zones.find(z => z.id === zoneId);
-        if (!zone) return false;
-        if (filterTier !== 'all' && zone.id !== filterTier) return false;
-        return zone.services.some(s =>
-          !searchQuery || s.name.toLowerCase().includes(searchQuery.toLowerCase())
-        );
+  useEffect(() => {
+    const stage = stageRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!stage || !canvas || !ctx) return;
+
+    let width = 0;
+    let height = 0;
+    // Fit the discs to the canvas for the angle they are seen from.
+    let fit = { unit: 0, dy: 0 };
+    // reserveX and reserveY are the parts of the canvas the detail card covers.
+    const refit = (ease: number, reserveX: number, reserveY: number) => {
+      let minX = 0;
+      let maxX = 0;
+      let minY = 0;
+      let maxY = 0;
+      const probe = { yaw: cam.current.yaw, pitch: cam.current.pitch, zoom: 1, target: ORIGIN };
+      for (const point of sceneFor(width).corners) {
+        const p = project(point, probe, 0, 0, 1);
+        minX = Math.min(minX, p.x);
+        maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y - 0.4);
+        maxY = Math.max(maxY, p.y);
       }
-      const zone = INFRASTRUCTURE_DATA.zones.find(z => z.services.some(s => s.id === node.id));
-      if (filterTier !== 'all' && zone?.id !== filterTier) return false;
-      if (searchQuery) {
-        if (node.type !== 'service') return false;
-        const service = (node.data as ServiceNodeData).service;
-        if (!service.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+      // Room for the search bar above and the captions below.
+      const top = 62;
+      const bottom = Math.max(68, reserveY + 30);
+      const halfX = Math.max(-minX, maxX) + 0.04;
+      const unit = Math.min(((width - reserveX) / 2 - 14) / halfX, (height - top - bottom) / (maxY - minY));
+      const dy = top + (height - top - bottom) / 2 - ((minY + maxY) / 2) * unit - height / 2;
+      const k = fit.unit ? ease : 1;
+      fit = { unit: fit.unit + (unit - fit.unit) * k, dy: fit.dy + (dy - fit.dy) * k };
+    };
+    let sized = false;
+    let phase = 0;
+    let frame = 0;
+    let visible = true;
+    let last = performance.now();
+    const born = last;
+
+    const resize = () => {
+      const rect = stage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!sized) Object.assign(cam.current, { yaw: homeYaw(width), pitch: homePitch(width) });
+      sized = true;
+      fit = { unit: 0, dy: 0 };
+    };
+
+    const draw = (now: number) => {
+      const v = view.current;
+      const { layout } = sceneFor(width);
+      const dt = Math.min(now - last, 64) / 1000;
+      last = now;
+      const c = cam.current;
+      const intro = reduced ? 1 : 1 - Math.pow(1 - clamp((now - born) / 1100, 0, 1), 3);
+      const ease = reduced ? 1 : 1 - Math.pow(0.002, dt);
+
+      // Idle, the model sways a few degrees either way, so its depth reads.
+      if (v.spinning && !drag.current && !mouseOver.current && !v.hovered && !v.selected && !v.tour && !v.zoneId) {
+        phase += dt;
+        c.yaw += Math.cos(phase * 0.45) * 0.04 * dt;
       }
-      return true;
+
+      // Where the camera wants to look.
+      let goal = ORIGIN;
+      let goalZoom = 1;
+      let t = 1;
+      if (v.path && v.tour) {
+        t = reduced ? 1 : clamp((now - v.hopStarted) / (HOP_MS * 0.8), 0, 1);
+        const a = layout.services.get(v.path.steps[v.tour.hop])!;
+        const b = layout.services.get(v.path.steps[v.tour.hop + 1])!;
+        goal = along(route(a, b, v.tour.hop), t * t * (3 - 2 * t));
+        goalZoom = 1.35;
+      } else if (v.selected && !v.pulled) {
+        goal = layout.services.get(v.selected)!;
+        goalZoom = 1.5;
+      } else if (v.zoneId) {
+        const platform = layout.zones.get(v.zoneId)!;
+        goal = { x: platform.x, y: 0, z: platform.z };
+        goalZoom = 1.7;
+      }
+      c.target.x += (goal.x - c.target.x) * ease;
+      c.target.y += (goal.y - c.target.y) * ease;
+      c.target.z += (goal.z - c.target.z) * ease;
+      c.zoom += (goalZoom * userZoom.current - c.zoom) * ease;
+
+      // Keep the focus clear of the detail card.
+      const carded = Boolean(v.selected || v.tour);
+      const wide = width >= 720;
+      const cardHeight = carded && !wide ? stage.querySelector<HTMLElement>('.cg-card')?.offsetHeight ?? 0 : 0;
+      const reserveX = carded && wide ? 290 : 0;
+      refit(ease, reserveX, cardHeight);
+      const cx = (width - reserveX) / 2;
+      const cy = height / 2 + fit.dy;
+      const unit = fit.unit;
+      const at = (p: Vec) => project({ x: p.x * intro, y: p.y * intro, z: p.z * intro }, c, cx, cy, unit);
+
+      ctx.clearRect(0, 0, width, height);
+
+      const focus = v.hovered || v.selected;
+      const near = new Set<string>(focus ? [focus] : []);
+      for (const k of connections) {
+        if (k.from === focus) near.add(k.to);
+        if (k.to === focus) near.add(k.from);
+      }
+      const onPath = new Set(v.path?.steps);
+      const isLit = (id: string) => {
+        if (v.impact) return id === v.pulled || v.impact.down.has(id) || v.impact.degraded.has(id);
+        if (v.path) return onPath.has(id);
+        if (v.query) return nameOf(id).toLowerCase().includes(v.query.toLowerCase());
+        if (v.zoneId) return BY_ID.get(id)!.zone.id === v.zoneId;
+        return !focus || near.has(id);
+      };
+      const filtered = Boolean(v.impact || v.path || v.query || v.zoneId || focus);
+
+      const cosY = Math.cos(c.yaw);
+      const sinY = Math.sin(c.yaw);
+      // Depth along the view: larger is farther, so it is painted first.
+      const depth = (p: Vec) => p.x * sinY + p.z * cosY;
+
+      const poly = (points: Array<{ x: number; y: number }>, fill?: string, stroke?: string) => {
+        ctx.beginPath();
+        points.forEach((p, n) => (n ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+      };
+      const strokePath = (points: Vec[], color: string, alpha: number, w: number, dash: number[] = []) => {
+        ctx.globalAlpha = alpha * intro;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        points.map(at).forEach((p, n) => (n ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+      /** A box standing from `base` up to `top` (up is negative y). Returns its top face. */
+      const box = (x: number, z: number, hw: number, hd: number, base: number, top: number, skin: Skin, dash: number[] = []) => {
+        const corner = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
+        const low = corner.map(([i, j]) => at({ x: x + i, y: base, z: z + j }));
+        const high = corner.map(([i, j]) => at({ x: x + i, y: top, z: z + j }));
+        const normals = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+        ctx.lineWidth = 1;
+        ctx.setLineDash(dash);
+        normals.forEach(([nx, nz], n) => {
+          if (nx * sinY + nz * cosY >= 0) return; // faces away
+          const m = (n + 1) % 4;
+          poly([low[n], low[m], high[m], high[n]], nx * cosY - nz * sinY > 0.5 || nx * cosY - nz * sinY < -0.5 ? skin.dark : skin.light, skin.edge);
+        });
+        poly(high, skin.top, skin.edge);
+        ctx.setLineDash([]);
+        return high;
+      };
+
+      // Drafting grid under everything.
+      for (let g = -3.2; g <= 3.21; g += 0.4) strokePath([{ x: g, y: SLAB, z: -2.4 }, { x: g, y: SLAB, z: 2.4 }], '#1C1917', 0.045, 1);
+      for (let g = -2.4; g <= 2.41; g += 0.4) strokePath([{ x: -3.2, y: SLAB, z: g }, { x: 3.2, y: SLAB, z: g }], '#1C1917', 0.045, 1);
+
+      // Platforms, far ones first.
+      const platforms = zones
+        .map(zone => ({ zone, ...layout.zones.get(zone.id)! }))
+        .sort((a, b) => depth({ x: b.x, y: 0, z: b.z }) - depth({ x: a.x, y: 0, z: a.z }));
+      for (const p of platforms) {
+        ctx.globalAlpha = intro;
+        const active = v.zoneId === p.zone.id;
+        box(p.x, p.z, p.w / 2, p.d / 2, SLAB, 0, active ? { ...SKINS.platform, top: '#FFF7ED', edge: ACCENT } : SKINS.platform);
+        // Corner ticks, like a selection frame on a drawing.
+        for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const x = p.x + i * (p.w / 2 - 0.05);
+          const z = p.z + j * (p.d / 2 - 0.05);
+          strokePath([{ x: x - i * 0.09, y: 0, z }, { x, y: 0, z }, { x, y: 0, z: z - j * 0.09 }], active ? ACCENT : '#57534E', 0.8, 1.5);
+        }
+      }
+
+      // Traces run along the platforms; packets travel toward what is relied on.
+      connections.forEach((k, i) => {
+        const points = route(layout.services.get(k.from)!, layout.services.get(k.to)!, i);
+        const broken = v.impact && (k.to === v.pulled || v.impact.down.has(k.to)) && k.onFailure !== 'none';
+        const active = !v.impact && !v.path && focus && (k.from === focus || k.to === focus);
+        const color = broken ? (k.onFailure === 'down' ? FAIL : '#B45309') : active ? ACCENT : '#8A847C';
+        const alpha = broken || active ? 1 : filtered ? 0.16 : 0.6;
+        strokePath(points, color, alpha, broken || active ? 2 : 1, broken && k.onFailure === 'degraded' ? [5, 4] : []);
+        if (!reduced && !broken && alpha > 0.5) {
+          const u = (now / (k.type === 'async' ? 4600 : 3000) + i * 0.37) % 1;
+          const q = along(points, u);
+          ctx.globalAlpha = intro;
+          box(q.x, q.z, 0.022, 0.022, 0, -0.035, SKINS.picked);
+        }
+      });
+
+      let packet: Vec | null = null;
+      if (v.path && v.tour) {
+        v.path.steps.slice(1).forEach((to, i) => {
+          const points = route(layout.services.get(v.path!.steps[i])!, layout.services.get(to)!, i);
+          strokePath(points, ACCENT, i <= v.tour!.hop ? 1 : 0.4, i === v.tour!.hop ? 3 : 1.5, i > v.tour!.hop ? [4, 4] : []);
+          if (i === v.tour!.hop) packet = along(points, t * t * (3 - 2 * t));
+        });
+      }
+
+      // Blocks rise from the board in turn, sink when they fail, lift when picked.
+      const spot = new Map<string, Projected>();
+      const base = new Map<string, Projected>();
+      const failed = v.impact ? [v.pulled!, ...v.impact.down] : [];
+      const blocks = SERVICES.map(({ service }, n) => ({ id: service.id, n, p: layout.services.get(service.id)! }))
+        .sort((a, b) => depth(b.p) - depth(a.p));
+      for (const { id, n, p } of blocks) {
+        const down = failed.includes(id) && now - pulledAt.current > failed.indexOf(id) * 140;
+        const degraded = Boolean(v.impact?.degraded.has(id));
+        const picked = id === v.selected || (v.path && v.tour && id === v.path.steps[v.tour.hop + 1] && t > 0.9);
+        const rise = reduced ? 1 : clamp((now - born - 150 - n * 40) / 600, 0, 1);
+        const target = (down ? 0.05 : heightOf(id)) + (id === v.hovered || picked ? 0.08 : 0);
+        const from = heights.current.get(id) ?? (reduced ? target : 0);
+        const h = from + (target * (1 - Math.pow(1 - rise, 3)) - from) * (reduced ? 1 : 1 - Math.pow(0.0006, dt));
+        heights.current.set(id, h);
+
+        const skin = down ? SKINS.down : degraded ? SKINS.degraded : picked ? SKINS.picked
+          : v.pulled === id ? SKINS.down : DEGREE.get(id)! >= 5 ? SKINS.hub : SKINS.plain;
+        ctx.globalAlpha = (isLit(id) ? 1 : 0.22) * intro;
+        box(p.x, p.z, HALF, HALF, 0, -h, skin, degraded ? [4, 3] : []);
+        // Rack slots across the front face.
+        const front = p.z + (cosY > 0 ? -HALF : HALF);
+        for (let y = 0.055; y < h - 0.03; y += 0.06) {
+          strokePath([{ x: p.x - HALF * 0.65, y: -y, z: front }, { x: p.x + HALF * 0.25, y: -y, z: front }], skin.edge, isLit(id) ? 0.5 : 0.1, 1);
+          strokePath([{ x: p.x + HALF * 0.5, y: -y, z: front }, { x: p.x + HALF * 0.65, y: -y, z: front }], ACCENT, isLit(id) ? 1 : 0.15, 2);
+        }
+        // A failed block leaves a wireframe of where it stood.
+        if (down) {
+          const full = heightOf(id);
+          const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([i, j]) => ({ x: p.x + i * HALF, y: -full, z: p.z + j * HALF }));
+          strokePath(ring, FAIL, 0.6, 1, [3, 3]);
+          for (const corner of ring.slice(0, 4)) strokePath([corner, { ...corner, y: -h }], FAIL, 0.35, 1, [3, 3]);
+        }
+        ctx.globalAlpha = (isLit(id) ? 1 : 0.22) * intro;
+        if (v.health[id]?.online === false && !v.impact) {
+          box(p.x + HALF - 0.03, p.z + HALF - 0.03, 0.025, 0.025, -h, -h - 0.045, SKINS.down);
+        }
+        spot.set(id, at({ x: p.x, y: -h, z: p.z }));
+        base.set(id, at({ x: p.x, y: 0, z: p.z + (cosY > 0 ? -HALF : HALF) }));
+      }
+
+      if (packet) {
+        const q = packet as Vec;
+        ctx.globalAlpha = 1;
+        box(q.x, q.z, 0.05, 0.05, -0.03, -0.13, SKINS.picked);
+      }
+
+      // Target lock: brackets close in on whatever has the visitor's attention.
+      const target = v.pulled || v.hovered || v.selected;
+      if (target) {
+        if (lock.current.id !== target) lock.current = { id: target, at: now };
+        const k = reduced ? 1 : clamp((now - lock.current.at) / 350, 0, 1);
+        const top = spot.get(target)!;
+        const bottom = base.get(target)!;
+        const r = 30 * Math.sqrt(c.zoom) * (width < 560 ? 0.75 : 1) * (1 + (1 - k) * 0.9);
+        const y0 = top.y - r * 0.8;
+        const y1 = bottom.y + r * 0.25;
+        ctx.globalAlpha = k;
+        ctx.strokeStyle = v.pulled ? FAIL : ACCENT;
+        ctx.lineWidth = 2;
+        for (const [sx, y, sy] of [[-1, y0, 1], [1, y0, 1], [1, y1, -1], [-1, y1, -1]]) {
+          const x = top.x + sx * r * 1.15;
+          ctx.beginPath();
+          ctx.moveTo(x - sx * 10, y);
+          ctx.lineTo(x, y);
+          ctx.lineTo(x, y + sy * 10);
+          ctx.stroke();
+        }
+      } else {
+        lock.current.id = '';
+      }
+
+      // One scan across the board as it powers on.
+      const scan = (now - born - 900) / 1400;
+      if (!reduced && scan > 0 && scan < 1) {
+        const x = -3.2 + scan * 6.4;
+        const fade = Math.sin(scan * Math.PI);
+        strokePath([{ x, y: -0.02, z: -2.2 }, { x, y: -0.02, z: 2.2 }], ACCENT, fade, 1.5);
+        strokePath([{ x: x - 0.08, y: -0.02, z: -2.2 }, { x: x - 0.08, y: -0.02, z: 2.2 }], ACCENT, fade * 0.3, 6);
+      }
+      ctx.globalAlpha = 1;
+
+      // Place the buttons, then show only the names that do not collide.
+      const boxes: Array<[number, number, number, number]> = [];
+      const claim = (x: number, y: number, w: number, h: number) => {
+        if (boxes.some(([l, tp, r, btm]) => x - w / 2 < r && x + w / 2 > l && y < btm && y + h > tp)) return false;
+        boxes.push([x - w / 2, y, x + w / 2, y + h]);
+        return true;
+      };
+      const small = width < 560;
+      // Names must not run under a token.
+      for (const [id, p] of spot) {
+        if (isLit(id)) boxes.push([p.x - 11, p.y - 9, p.x + 11, p.y + 9]);
+      }
+
+      const order = SERVICES.map(({ service }) => service.id).sort((a, b) => {
+        const rank = (id: string) =>
+          (id === v.selected || id === v.hovered || id === v.pulled ? 100 : 0) + (isLit(id) ? 10 : 0) + spot.get(id)!.scale + (DEGREE.get(id)! / 20);
+        return rank(b) - rank(a);
+      });
+
+      for (const zone of zones) {
+        const el = zoneEls.current.get(zone.id);
+        if (!el) continue;
+        // Tagged on the near edge of its platform.
+        const pf = layout.zones.get(zone.id)!;
+        const edge = at({ x: pf.x, y: SLAB, z: pf.z - (cosY > 0 ? pf.d / 2 : -pf.d / 2) });
+        const p = { x: edge.x, y: edge.y + 15 };
+        const shown = claim(p.x, p.y - 12, el.offsetWidth || 90, 24) && !v.path && !v.impact;
+        el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+        el.style.opacity = shown ? String(intro) : '0';
+        el.style.visibility = shown ? 'visible' : 'hidden';
+      }
+
+      for (const id of order) {
+        const el = nodeEls.current.get(id);
+        if (!el) continue;
+        const p = spot.get(id)!;
+        const lit = isLit(id);
+        const size = clamp(p.scale * Math.sqrt(c.zoom) * (small ? 0.72 : 1), 0.55, 1.6);
+        el.style.transform = `translate(${p.x - 22}px, ${p.y - 22}px)`;
+        el.style.zIndex = String(200 - Math.round(depth(layout.services.get(id)!) * 30));
+        const drop = base.get(id)!.y - p.y;
+        el.style.setProperty('--drop', `${Math.max(drop, 8)}px`);
+        el.style.setProperty('--size', String(size));
+        el.style.opacity = String((lit ? 1 : 0.25) * intro);
+        const label = el.lastElementChild as HTMLElement;
+        const important = id === v.selected || id === v.hovered || id === v.pulled || (!filtered && DEGREE.get(id)! >= 5);
+        const named = claim(p.x, p.y + Math.max(drop, 8) + 3, nameOf(id).length * 6.6 + 8, 17) && (lit || !filtered);
+        label.style.opacity = named || important ? '1' : '0';
+      }
+
+      if (visible) frame = requestAnimationFrame(draw);
+    };
+
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(stage);
+    // Do no work while the map is scrolled out of view.
+    const io = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(frame);
+      visible = entry.isIntersecting;
+      if (visible) frame = requestAnimationFrame(draw);
     });
-  }, [nodes, filterTier, searchQuery]);
+    io.observe(stage);
+    frame = requestAnimationFrame(draw);
 
-  const filteredEdges = useMemo(() => {
-    const visibleNodeIds = new Set(
-      filteredNodes.filter(n => n.type === 'service').map(n => n.id)
-    );
-    return edges.filter(edge => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
-  }, [edges, filteredNodes]);
+    // Pinch on a trackpad zooms; a plain wheel still scrolls the page.
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      userZoom.current = clamp(userZoom.current * Math.exp(-e.deltaY * 0.01), 0.6, 2.4);
+    };
+    stage.addEventListener('wheel', onWheel, { passive: false });
 
-  // Highlight connections for selected/hovered service
-  const highlightedServiceId = selectedServiceId || hoveredServiceId;
-  const highlightedEdgeIds = useMemo(() => {
-    if (!highlightedServiceId) return new Set<string>();
-    return new Set(
-      edges
-        .filter(e => e.source === highlightedServiceId || e.target === highlightedServiceId)
-        .map(e => e.id)
-    );
-  }, [edges, highlightedServiceId]);
+    return () => {
+      visible = false;
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      io.disconnect();
+      stage.removeEventListener('wheel', onWheel);
+    };
+  }, [reduced]);
 
-  // Highlight the hops of a selected request path
-  const selectedPath = useMemo(
-    () => selectedPathId === 'all'
-      ? null
-      : INFRASTRUCTURE_DATA.requestPaths.find(p => p.id === selectedPathId) ?? null,
-    [selectedPathId]
-  );
+  const rotate = (dx: number, dy: number) => {
+    cam.current.yaw += dx;
+    cam.current.pitch = clamp(cam.current.pitch + dy, 0.1, 1.35);
+  };
 
-  const pathEdgeIds = useMemo(() => {
-    if (!selectedPath) return new Set<string>();
-    const ids = new Set<string>();
-    for (let i = 0; i < selectedPath.steps.length - 1; i++) {
-      ids.add(`${selectedPath.steps[i]}-${selectedPath.steps[i + 1]}`);
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved) {
+      if (Math.hypot(dx, dy) < 6) return;
+      d.moved = true;
+      // Capture only once it is a drag, so plain clicks still reach buttons.
+      e.currentTarget.setPointerCapture(e.pointerId);
     }
-    return ids;
-  }, [selectedPath]);
-
-  const edgesWithHighlight = useMemo(() => {
-    return filteredEdges.map(edge => ({
-      ...edge,
-      data: {
-        ...edge.data,
-        isHighlighted: highlightedEdgeIds.has(edge.id),
-        isWarm: Boolean(highlightedServiceId) && (edge.source === highlightedServiceId || edge.target === highlightedServiceId),
-        isOnPath: pathEdgeIds.has(edge.id),
-        pathColor: selectedPath?.color,
-      },
-    }));
-  }, [filteredEdges, highlightedEdgeIds, highlightedServiceId, pathEdgeIds, selectedPath]);
-
-  const onNodeClick = (_event: React.MouseEvent, node: MapNode) => {
-    if (node.type !== 'service') return;
-    const { service, health } = node.data as ServiceNodeData;
-    onServiceClick?.(service, health);
-    onHover?.(node.id);
+    rotate(dx * 0.006, dy * 0.004);
+    d.x = e.clientX;
+    d.y = e.clientY;
   };
 
-  const onNodeMouseEnter = (_event: React.MouseEvent, node: MapNode) => {
-    if (node.type !== 'service') return;
-    onHover?.(node.id);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') return reset();
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    const turn: Record<string, [number, number]> = {
+      ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12],
+    };
+    if (!turn[e.key]) return;
+    e.preventDefault();
+    rotate(...turn[e.key]);
   };
 
-  const onNodeMouseLeave = () => {
-    onHover?.(null);
-  };
-
-  const onPaneClick = () => {
-    onHover?.(null);
-  };
+  const current = selected ? BY_ID.get(selected)! : null;
+  const status = (id: string) => (health[id]?.online ? 'online' : health[id]?.online === false ? 'offline' : 'unknown');
 
   return (
-    <div className={`system-map system-map--graph ${className}`}>
-      <div className="graph-canvas-wrap" ref={wrapRef}>
-        {/* Loading skeleton overlay */}
-        {!isReady && (
-          <div className="graph-loading-overlay" aria-busy="true" aria-label="Loading topology graph">
-            <div className="skeleton-band" />
-            <div className="skeleton-band" />
-            <div className="skeleton-band" />
-            <div className="skeleton-band" />
-            <div className="skeleton-band" />
-            <div className="skeleton-band" />
-          </div>
+    <div className={`system-map system-map--graph ${className}`} onKeyDown={onKeyDown}>
+      <div
+        ref={stageRef}
+        className="cg-stage"
+        onPointerDown={e => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; }}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => { drag.current = null; }}
+        onPointerCancel={() => { drag.current = null; }}
+        onPointerEnter={e => { mouseOver.current = e.pointerType === 'mouse'; }}
+        onPointerLeave={() => { drag.current = null; mouseOver.current = false; }}
+        tabIndex={0}
+        role="group"
+        aria-label="Infrastructure model. Drag or use arrow keys to rotate, Tab to reach each service."
+      >
+        <canvas ref={canvasRef} className="cg-canvas" aria-hidden="true" />
+
+        {zones.map(zone => (
+          <button
+            key={zone.id}
+            ref={el => { if (el) zoneEls.current.set(zone.id, el); else zoneEls.current.delete(zone.id); }}
+            type="button"
+            className="cg-zone"
+            aria-pressed={zoneId === zone.id}
+            onClick={() => { setSelected(null); setTour(null); setPulled(null); setZoneId(zoneId === zone.id ? null : zone.id); }}
+          >
+            {ZONE_NAMES[zone.id] ?? zone.label} <span>{zone.services.length}</span>
+          </button>
+        ))}
+
+        {SERVICES.map(({ service }) => {
+          const fate = pulled === service.id || impact?.down.has(service.id) ? 'down' : impact?.degraded.has(service.id) ? 'degraded' : null;
+          return (
+            <button
+              key={service.id}
+              ref={el => { if (el) nodeEls.current.set(service.id, el); else nodeEls.current.delete(service.id); }}
+              type="button"
+              className={`cg-node ${fate ? `cg-node--${fate}` : ''} ${DEGREE.get(service.id)! >= 5 ? 'cg-node--hub' : ''}`}
+              data-status={impact ? undefined : status(service.id)}
+              data-id={service.id}
+              aria-pressed={selected === service.id}
+              aria-label={`${service.name}, ${service.type}, ${fate ? `simulated ${fate}` : `${status(service.id)} at last snapshot`}`}
+              onClick={() => pick(service.id)}
+              onPointerEnter={() => setHovered(service.id)}
+              onPointerLeave={() => setHovered(null)}
+              onFocus={() => setHovered(service.id)}
+              onBlur={() => setHovered(null)}
+            >
+              <span className="cg-orb">
+                <Icon name={SERVICE_TYPE_ICONS[service.type] ?? 'server'} size={14} weight="regular" aria-hidden="true" />
+              </span>
+              <span className="cg-label">{service.name}</span>
+            </button>
+          );
+        })}
+
+        <label className="cg-search">
+          <Icon name="search" size={14} weight="regular" aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Find a service"
+            aria-label="Find a service"
+            value={query}
+            onChange={e => { setSelected(null); setPulled(null); setTour(null); setZoneId(null); setQuery(e.target.value); }}
+          />
+        </label>
+
+        <div className="cg-tools" role="group" aria-label="Camera">
+          <button type="button" onClick={() => { userZoom.current = clamp(userZoom.current * 1.25, 0.6, 2.4); }} aria-label="Zoom in">+</button>
+          <button type="button" onClick={() => { userZoom.current = clamp(userZoom.current / 1.25, 0.6, 2.4); }} aria-label="Zoom out">−</button>
+          {!reduced && (
+            <button type="button" className="cg-tools-wide" onClick={() => setSpinning(s => !s)} aria-pressed={spinning}>
+              {spinning ? 'Pause' : 'Play'}
+            </button>
+          )}
+          <button type="button" className="cg-tools-wide" onClick={reset}>Reset</button>
+        </div>
+
+        {!current && !tour && <p className="cg-hint">Drag to turn it. Pick a service, then pull its plug.</p>}
+
+        {current && (
+          <section className="cg-card" aria-label={`${current.service.name} summary`} onPointerDown={e => e.stopPropagation()}>
+            <header>
+              <h2>{current.service.name}</h2>
+              <button type="button" onClick={() => { setSelected(null); setPulled(null); }} aria-label="Close summary">×</button>
+            </header>
+            <p>{current.service.desc}</p>
+            {impact && (
+              <div className="cg-impact" role="status">
+                <strong>
+                  {impact.down.size + impact.degraded.size === 0
+                    ? 'Nothing else on this map depends on it.'
+                    : [
+                        impact.down.size && `${impact.down.size} more stop working`,
+                        impact.degraded.size && `${impact.degraded.size} lose a feature`,
+                      ].filter(Boolean).join(', ') + '.'}
+                </strong>
+                {impact.down.size > 0 && <span className="cg-impact-down">Down: {list(impact.down)}</span>}
+                {impact.degraded.size > 0 && <span className="cg-impact-warn">Degraded: {list(impact.degraded)}</span>}
+                <small>A simulation from the connections drawn here, not a live test.</small>
+              </div>
+            )}
+            <div className="cg-actions">
+              <button type="button" className="cg-plug" onClick={() => setPulled(pulled ? null : current.service.id)}>
+                {pulled ? 'Plug it back in' : 'Pull the plug'}
+              </button>
+              <button type="button" onClick={() => onServiceClick?.(current.service, health[current.service.id])}>
+                Full details
+              </button>
+            </div>
+          </section>
         )}
 
-        <ReactFlow
-          onInit={instance => { reactFlowInstance.current = instance; }}
-          nodesFocusable={false}
-          edgesFocusable={false}
-          nodes={filteredNodes}
-          edges={edgesWithHighlight}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onPaneClick={onPaneClick}
-          onNodeClick={onNodeClick}
-          onNodeMouseEnter={onNodeMouseEnter}
-          onNodeMouseLeave={onNodeMouseLeave}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          proOptions={{ hideAttribution: true }}
-          minZoom={0.35}
-          maxZoom={2}
-          aria-label="Infrastructure topology graph"
-        >
-          <Background color="rgba(237, 234, 228, 0.07)" gap={26} size={1} />
-          <Controls showInteractive={false} />
-          <MiniMap
-            nodeColor={node => (node.type === 'service' ? 'rgba(232, 122, 78, 0.45)' : 'rgba(237, 234, 228, 0.08)')}
-            nodeStrokeWidth={0}
-            nodeBorderRadius={3}
-            maskColor="rgba(20, 18, 15, 0.72)"
-            style={{ width: 132, height: 86 }}
-            pannable
-            zoomable
-          />
-        </ReactFlow>
+        {path && tour && (
+          <section className="cg-card" aria-label="Request walkthrough" onPointerDown={e => e.stopPropagation()}>
+            <header>
+              <h2>{path.label}</h2>
+              <button type="button" onClick={() => setTour(null)} aria-label="Stop walkthrough">×</button>
+            </header>
+            <ol className="cg-hops">
+              {path.steps.map((id, i) => (
+                <li key={id} aria-current={i === tour.hop + 1 ? 'step' : undefined} data-done={i <= tour.hop}>{nameOf(id)}</li>
+              ))}
+            </ol>
+            {reduced && path.steps.length > 2 && (
+              <div className="cg-actions"><button type="button" onClick={stepTour}>Next hop</button></div>
+            )}
+          </section>
+        )}
       </div>
 
-      {/* Toolbar */}
-      <div className="graph-toolbar">
-        <div className="graph-toolbar-group">
-          <label className="graph-search" htmlFor="graph-search">
-            <Icon name="search" size={14} weight="regular" />
-            <input
-              id="graph-search"
-              type="search"
-              placeholder="Search services…"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="graph-search-input"
-            />
-          </label>
-
-          <select
-            value={filterTier}
-            onChange={e => setFilterTier(e.target.value)}
-            className="graph-filter"
-            aria-label="Filter by tier"
-          >
-            <option value="all">All Tiers</option>
-            {TIERS.map(t => (
-              <option key={t.id} value={t.id}>{t.label}</option>
-            ))}
-          </select>
-
-          <select
-            value={selectedPathId}
-            onChange={e => setSelectedPathId(e.target.value)}
-            className="graph-filter"
-            aria-label="Highlight a request path"
-          >
-            <option value="all">All Paths</option>
-            {INFRASTRUCTURE_DATA.requestPaths.map(p => (
-              <option key={p.id} value={p.id}>{p.label}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="graph-toolbar-group">
-          <button
-            onClick={() => reactFlowInstance.current?.fitView({ padding: 0.06, duration: 500 })}
-            className="graph-btn"
-            aria-label="Fit view"
-          >
-            <Icon name="stack" size={16} weight="regular" />
-          </button>
-          <button
-            onClick={() => reactFlowInstance.current?.setViewport({ x: 0, y: 0, zoom: 0.8 }, { duration: 500 })}
-            className="graph-btn"
-            aria-label="Reset view"
-          >
-            <Icon name="chevronright" size={16} weight="regular" style={{ transform: 'rotate(180deg)' }} />
-          </button>
-        </div>
-      </div>
-
-      {/* Legend */}
-      <div className="graph-legend">
-        <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: '#34D399' }} />
-          <span>Online</span>
-        </div>
-        <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: '#F87171' }} />
-          <span>Offline</span>
-        </div>
-        <div className="graph-legend-item">
-          <span className="graph-legend-dot" style={{ background: '#FBBF24' }} />
-          <span>Unknown</span>
+      <div className="cg-bar">
+        <span id="cg-bar-title">Follow a request</span>
+        <div role="group" aria-labelledby="cg-bar-title">
+          {requestPaths.map(p => (
+            <button key={p.id} type="button" aria-pressed={tour?.id === p.id} onClick={() => startTour(p.id)}>
+              {p.label}
+            </button>
+          ))}
         </div>
       </div>
     </div>

@@ -11,14 +11,14 @@
   position: relative;
   width: 100%;
   height: 100%;
-  --map-bg: #14120F;
-  --map-panel: rgba(237, 234, 228, 0.05);
-  --map-panel-strong: rgba(237, 234, 228, 0.09);
-  --map-line: rgba(237, 234, 228, 0.13);
-  --map-line-strong: rgba(237, 234, 228, 0.22);
-  --map-text: #EDEAE4;
-  --map-muted: #A8A29E;
-  --map-accent: #E8734A;
+  --map-bg: #FAFAF8;
+  --map-panel: #FFFFFF;
+  --map-panel-strong: #F3F1EC;
+  --map-line: #E7E5E0;
+  --map-line-strong: #D6D3CD;
+  --map-text: #1C1917;
+  --map-muted: #57534E;
+  --map-accent: #C2410C;
   background: var(--map-bg);
   border: 1px solid var(--map-line);
   border-radius: var(--radius-2xl);
@@ -157,9 +157,9 @@
   border-radius: 14px;
   background: linear-gradient(
     90deg,
-    rgba(237, 234, 228, 0.05) 25%,
-    rgba(237, 234, 228, 0.1) 50%,
-    rgba(237, 234, 228, 0.05) 75%
+    rgba(28, 25, 23, 0.05) 25%,
+    rgba(28, 25, 23, 0.1) 50%,
+    rgba(28, 25, 23, 0.05) 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
@@ -169,476 +169,6 @@
 @keyframes shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
-}
-
-/* Graph view specifics */
-/* The stage owns the height (see .system-map-container): React Flow's
-   renderer is height:100%, and a percentage against an auto height
-   collapses to 0. */
-.system-map--graph {
-  display: flex;
-  flex-direction: column;
-}
-
-.graph-canvas-wrap {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  background: var(--map-bg);
-}
-.graph-loading-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px;
-  background: var(--map-bg);
-  border: 1px solid var(--map-line);
-  border-radius: var(--radius-2xl);
-  z-index: 10;
-}
-
-.graph-loading-overlay .skeleton-band {
-  width: 100%;
-  max-width: 400px;
-  height: 36px;
-  border-radius: 14px;
-  background: linear-gradient(
-    90deg,
-    rgba(237, 234, 228, 0.05) 25%,
-    rgba(237, 234, 228, 0.1) 50%,
-    rgba(237, 234, 228, 0.05) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-  border-radius: 14px;
-}
-
-.graph-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  min-height: 400px;
-  gap: 16px;
-  padding: 24px;
-  background: var(--map-bg);
-  border: 1px solid var(--map-line);
-  border-radius: var(--radius-2xl);
-}
-
-.graph-loading .skeleton-band {
-  width: 100%;
-  max-width: 400px;
-  height: 36px;
-  border-radius: 14px;
-  background: linear-gradient(
-    90deg,
-    rgba(237, 234, 228, 0.05) 25%,
-    rgba(237, 234, 228, 0.1) 50%,
-    rgba(237, 234, 228, 0.05) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-  border-radius: 14px;
-}
-
-/* A service is an orb: a lit disc with a glyph, its name underneath.
-   Not a card — the graph should read as a network at a glance. */
-.graph-orb {
-  position: relative;
-  width: 132px;
-  height: 96px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  cursor: pointer;
-}
-
-.graph-orb-glyph {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--map-text);
-  background: rgba(237, 234, 228, 0.05);
-  border: 1px solid var(--map-line-strong);
-  box-shadow: 0 0 0 7px var(--map-bg);
-  transition: border-color var(--duration-normal) var(--ease-gentle),
-              color var(--duration-normal) var(--ease-gentle),
-              box-shadow var(--duration-normal) var(--ease-gentle),
-              transform var(--duration-normal) var(--ease-gentle);
-}
-
-.graph-orb:hover .graph-orb-glyph,
-.graph-orb:focus-within .graph-orb-glyph {
-  color: var(--map-accent);
-  border-color: var(--map-accent);
-  box-shadow: 0 0 0 7px var(--map-bg), 0 0 26px rgba(232, 122, 78, 0.35);
-  transform: translateY(-2px);
-}
-
-.graph-orb-dot {
-  position: absolute;
-  top: 40px;
-  left: 50%;
-  margin-left: 14px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 1.5px solid var(--map-bg);
-}
-
-.graph-orb--online .graph-orb-dot { background: #34D399; }
-.graph-orb--offline .graph-orb-dot { background: #F87171; }
-.graph-orb--unknown .graph-orb-dot { background: #FBBF24; }
-
-.graph-orb-label {
-  margin-top: 10px;
-  max-width: 112px;
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1.25;
-  color: var(--map-text);
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.graph-orb-type {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: var(--tracking-wider);
-  text-transform: uppercase;
-  color: var(--map-muted);
-}
-
-/* React Flow needs a handle on both ends to draw an edge; the orbs draw
-   their own curve, so the handles stay invisible. */
-.graph-orb-handle {
-  width: 1px;
-  height: 1px;
-  min-width: 1px;
-  min-height: 1px;
-  border: none;
-  background: transparent;
-  opacity: 0;
-}
-
-/* Cluster caption */
-.graph-cluster-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: max-content;
-  max-width: 260px;
-  padding: 3px 10px 3px 4px;
-  border-radius: 999px;
-  background: rgba(20, 18, 15, 0.78);
-  border: 1px solid var(--map-line);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.graph-cluster-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  color: var(--map-muted);
-  background: rgba(237, 234, 228, 0.07);
-  flex: none;
-}
-
-.graph-cluster-name {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: var(--tracking-widest);
-  text-transform: uppercase;
-  color: var(--map-text);
-}
-
-.graph-cluster-sub {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  color: var(--map-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Soft disc behind a cluster */
-.graph-cluster-halo {
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(237, 234, 228, 0.055), rgba(237, 234, 228, 0) 68%);
-}
-
-/* Edge label — the protocol on a highlighted hop */
-.graph-edge-label {
-  position: absolute;
-  pointer-events: none;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  color: var(--map-accent);
-  background: #100E0C;
-  border: 1px solid rgba(232, 122, 78, 0.35);
-  border-radius: var(--radius-full);
-  padding: 1px 6px;
-  white-space: nowrap;
-  z-index: 10;
-}
-
-.graph-edge-label--on-path {
-  font-weight: 600;
-  border-style: solid;
-}
-
-/* React Flow's own chrome, themed for the dark console */
-.system-map--graph .react-flow__controls {
-  box-shadow: none;
-  border: 1px solid var(--map-line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.system-map--graph .react-flow__controls-button {
-  background: rgba(20, 18, 15, 0.86);
-  border-bottom: 1px solid var(--map-line);
-  color: var(--map-text);
-  fill: var(--map-text);
-  width: 26px;
-  height: 26px;
-}
-
-.system-map--graph .react-flow__controls-button:hover {
-  background: rgba(237, 234, 228, 0.12);
-}
-
-.system-map--graph .react-flow__minimap {
-  background: rgba(20, 18, 15, 0.86);
-  border: 1px solid var(--map-line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.system-map--graph .react-flow__attribution {
-  display: none;
-}
-
-.system-map--graph .react-flow__node {
-  cursor: pointer;
-}
-
-.system-map--graph .react-flow__edge-path {
-  transition: stroke 200ms;
-}
-
-.graph-node-content {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.graph-node-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.graph-node-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.graph-node-name {
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-fg);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.graph-node-type {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-fg-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wider);
-}
-
-.graph-node-status {
-  margin-left: auto;
-}
-
-.graph-status-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-full);
-  box-shadow: 0 0 8px currentColor;
-}
-
-.graph-handle {
-  width: 8px;
-  height: 8px;
-  background: var(--color-border);
-  border: none;
-}
-
-.graph-handle:hover {
-  background: var(--color-accent);
-}
-
-.graph-edge {
-  pointer-events: none;
-}
-
-.graph-toolbar {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  z-index: 10;
-  pointer-events: none;
-}
-
-.graph-toolbar-group {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  pointer-events: auto;
-}
-
-.graph-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.graph-search svg {
-  position: absolute;
-  left: 10px;
-  color: var(--color-fg-subtle);
-  pointer-events: none;
-}
-
-.graph-search-input {
-  padding: var(--space-2) var(--space-3) var(--space-2) 36px;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  color: var(--color-fg);
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  width: 200px;
-  outline: none;
-  transition: border-color 200ms var(--ease-gentle);
-}
-
-.graph-search-input:focus {
-  border-color: var(--color-accent);
-}
-
-.graph-filter {
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-fg);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  outline: none;
-  cursor: pointer;
-  transition: border-color 200ms var(--ease-gentle);
-}
-
-.graph-filter:focus {
-  border-color: var(--color-accent);
-}
-
-.graph-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-full);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  color: var(--color-fg-muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: color var(--duration-normal) var(--ease-spring),
-              background-color var(--duration-normal) var(--ease-spring),
-              box-shadow var(--duration-normal) var(--ease-spring);
-}
-
-.graph-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: var(--color-bg-hover);
-}
-
-.graph-legend {
-  position: absolute;
-  bottom: 12px;
-  left: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  background: color-mix(in srgb, var(--color-bg-elevated) 92%, transparent);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  z-index: 10;
-  pointer-events: auto;
-  /* Sit clear of React Flow's own zoom controls, which are pinned bottom-left. */
-  margin-left: calc(var(--rf-controls-width, 28px) + var(--space-3));
-}
-
-.graph-legend-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-fg-muted);
-}
-
-.graph-legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-full);
-}
-
-.graph-legend-divider {
-  height: 1px;
-  background: var(--color-border);
-  margin: var(--space-1) 0;
 }
 
 /* Flow view specifics — canvas on top, chrome below it, so nothing
@@ -688,7 +218,7 @@
   height: 22px;
   border-radius: 7px;
   color: var(--map-text);
-  background: rgba(237, 234, 228, 0.08);
+  background: rgba(28, 25, 23, 0.08);
   border: 1px solid var(--map-line);
   flex: none;
 }
@@ -717,7 +247,7 @@
   padding: 0 10px;
   border-radius: 10px;
   border: 1px solid var(--map-line);
-  background: rgba(237, 234, 228, 0.045);
+  background: rgba(28, 25, 23, 0.045);
   color: var(--map-text);
   font-family: var(--font-sans);
   text-align: left;
@@ -732,13 +262,13 @@
 .flow-node:hover,
 .flow-node:focus-visible {
   border-color: var(--map-accent);
-  background: rgba(237, 234, 228, 0.09);
+  background: rgba(28, 25, 23, 0.09);
   transform: translateY(-1px);
   outline: none;
 }
 
 .flow-node:focus-visible {
-  box-shadow: 0 0 0 2px rgba(232, 122, 78, 0.45);
+  box-shadow: 0 0 0 2px rgba(194, 65, 12, 0.45);
 }
 
 .flow-node-icon {
@@ -749,7 +279,7 @@
   height: 26px;
   border-radius: 8px;
   color: var(--map-muted);
-  background: rgba(237, 234, 228, 0.07);
+  background: rgba(28, 25, 23, 0.07);
   flex: none.
 }
 
@@ -803,7 +333,7 @@
   flex-wrap: wrap;
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--map-line);
-  background: #100E0C;
+  background: #FFFFFF;
 }
 
 .flow-controls-left,
@@ -972,9 +502,9 @@
   border-radius: 14px;
   background: linear-gradient(
     90deg,
-    rgba(237, 234, 228, 0.05) 25%,
-    rgba(237, 234, 228, 0.1) 50%,
-    rgba(237, 234, 228, 0.05) 75%
+    rgba(28, 25, 23, 0.05) 25%,
+    rgba(28, 25, 23, 0.1) 50%,
+    rgba(28, 25, 23, 0.05) 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
@@ -1010,7 +540,7 @@
   padding: 10px 20px;
   border-radius: var(--radius-full);
   background: var(--map-accent);
-  color: #14120F;
+  color: #FFFFFF;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 500;
@@ -1022,7 +552,7 @@
 }
 
 .retry-btn:hover {
-  background: #d46a3e;
+  background: #9A3412;
   transform: translateY(-1px);
 }
 
@@ -1210,37 +740,6 @@
     left: 8px;
     padding: 3px 8px;
     font-size: 9px;
-  }
-
-  .graph-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    top: 8px;
-    left: 8px;
-    right: 8px;
-  }
-
-  .graph-search-input {
-    width: 100%;
-  }
-
-  .system-map--graph {
-    /* On mobile the legend goes static and stacks below the canvas, so the
-       pane must grow by the legend's height — at a fixed 560px the legend was
-       clipped 52px past the bottom edge. */
-    height: auto;
-  }
-
-  .graph-canvas-wrap {
-    /* definite height: React Flow's renderer is height:100% and collapses
-       against an auto parent */
-    height: 460px;
-  }
-
-  .graph-legend {
-    position: static;
-    margin: var(--space-4);
-    border-radius: var(--radius-md);
   }
 
   .flow-controls {

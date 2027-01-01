@@ -23,15 +23,16 @@ import {
 import { normalizeHealth } from './health';
 import './SystemMap.css';
 
-/* ---------- theme (dark console) ---------- */
+/* ---------- theme (ink on paper) ---------- */
 const T = {
-  bandFill: 'rgba(237, 234, 228, 0.028)',
-  bandStroke: 'rgba(237, 234, 228, 0.10)',
-  dotGrid: 'rgba(237, 234, 228, 0.07)',
-  conn: 'rgba(237, 234, 228, 0.20)',
-  online: '#34D399',
-  offline: '#F87171',
-  unknown: '#FBBF24',
+  bandFill: '#FFFFFF',
+  bandStroke: '#E7E5E0',
+  dotGrid: 'rgba(28, 25, 23, 0.08)',
+  conn: 'rgba(87, 83, 78, 0.38)',
+  hot: '#C2410C',
+  online: '#15803D',
+  offline: '#B91C1C',
+  unknown: '#B45309',
 };
 
 function statusColor(h?: HealthStatus): string {
@@ -211,7 +212,7 @@ export default function SystemMapFlow({ className = '', onServiceClick, canvasHe
       ctx.beginPath();
       ctx.moveTo(points[0].x, points[0].y);
       for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
-      ctx.strokeStyle = hot ? 'rgba(232, 122, 78, 0.9)' : T.conn;
+      ctx.strokeStyle = hot ? T.hot : T.conn;
       ctx.globalAlpha = dim ? 0.14 : hot ? 1 : 0.85;
       ctx.lineWidth = hot ? 1.8 : 1.3;
       ctx.stroke();
@@ -225,7 +226,7 @@ export default function SystemMapFlow({ className = '', onServiceClick, canvasHe
       ctx.translate(pEnd.x, pEnd.y);
       ctx.rotate(angle);
       ctx.globalAlpha = dim ? 0.2 : 0.75;
-      ctx.fillStyle = hot ? 'rgba(232, 122, 78, 0.9)' : T.conn;
+      ctx.fillStyle = hot ? T.hot : T.conn;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(-7, -4);
@@ -243,8 +244,6 @@ export default function SystemMapFlow({ className = '', onServiceClick, canvasHe
         ctx.strokeStyle = selectedPath.color;
         ctx.globalAlpha = 0.9;
         ctx.lineWidth = 2.2;
-        ctx.shadowBlur = 14;
-        ctx.shadowColor = selectedPath.color;
         ctx.beginPath();
         ctx.moveTo(poly.points[0].x, poly.points[0].y);
         for (let i = 1; i < poly.points.length; i++) ctx.lineTo(poly.points[i].x, poly.points[i].y);
@@ -277,14 +276,10 @@ export default function SystemMapFlow({ className = '', onServiceClick, canvasHe
       }
 
       ctx.globalAlpha = 1;
-      ctx.shadowColor = pathDef.color;
-      ctx.shadowBlur = 14;
       ctx.fillStyle = pathDef.color;
       ctx.beginPath();
       ctx.arc(pos.x, pos.y, 3.4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.shadowColor = 'transparent';
       ctx.globalAlpha = 1;
     });
   }, [layout, connections]);

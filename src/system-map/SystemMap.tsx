@@ -39,7 +39,6 @@ export default function SystemMap({
 }: Props) {
   const [view, setView] = useState<ViewMode>(initialView);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
-  const [hoveredServiceId, setHoveredServiceId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [health, setHealth] = useState<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -73,6 +72,11 @@ export default function SystemMap({
   );
   const stageHeight = flowLayout ? flowLayout.contentHeight + 180 : 0;
   const canvasHeight = flowLayout ? flowLayout.contentHeight : 0;
+  // On a phone the Flow diagram is very tall; the constellation wants about one screen.
+  const narrowGraph = view === 'graph' && stageWidth > 0 && stageWidth < 720;
+  useEffect(() => {
+    if (narrowGraph) stageRef.current?.scrollIntoView({ block: 'center' });
+  }, [narrowGraph]);
   // Cache the box dimensions for Flow view to use on remount
   const cachedBox = useMemo(
     () =>
@@ -146,17 +150,11 @@ export default function SystemMap({
     onServiceSelect?.(service, svcHealth);
   };
 
-  const handleHover = (serviceId: string | null) => {
-    setHoveredServiceId(serviceId);
-  };
-
   const currentView = view === 'graph' ? (
     <Suspense fallback={<div className="system-map__loading">Loading topology…</div>}>
       <SystemMapGraph
         onServiceClick={handleServiceClick}
-        selectedServiceId={selectedServiceId}
-        hoveredServiceId={hoveredServiceId}
-        onHover={handleHover}
+        health={health}
       />
     </Suspense>
   ) : (
@@ -186,7 +184,7 @@ export default function SystemMap({
         role="tabpanel"
         aria-labelledby={`view-tab-${view}`}
         className="system-map-container"
-        style={stageHeight ? { height: `${stageHeight}px` } : undefined}
+        style={stageHeight ? { height: narrowGraph ? 'min(640px, 82svh)' : `${stageHeight}px` } : undefined}
       >
         <AnimatePresence mode="wait">
           {currentView}
@@ -231,16 +229,13 @@ export default function SystemMap({
             >
               <div className="drawer-header">
                 <div className="drawer-service-info">
-                  <div
-                    className="drawer-service-icon"
-                    style={{ background: `${selectedService.color}20` }}
-                  >
-                    <Icon name={SERVICE_TYPE_ICONS[selectedService.type] ?? 'server'} size={24} color={selectedService.color} weight="regular" aria-hidden="true" />
+                  <div className="drawer-service-icon" style={{ background: 'var(--color-bg-hover)' }}>
+                    <Icon name={SERVICE_TYPE_ICONS[selectedService.type] ?? 'server'} size={24} color="var(--color-fg)" weight="regular" aria-hidden="true" />
                   </div>
                   <div>
                     <h3 id="drawer-service-name" className="drawer-service-name">{selectedService.name}</h3>
                     <div className="drawer-service-meta">
-                      <span className="badge" style={{ borderColor: selectedService.color, color: selectedService.color, background: `${selectedService.color}20` }}>
+                      <span className="badge">
                         {selectedService.type}
                       </span>
                       <span className="badge badge-accent">

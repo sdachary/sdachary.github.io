@@ -18,7 +18,7 @@ browser → sdachary.github.io (static assets) + portfolio-worker (health, GitHu
 - **portfolio** — the site itself (Vite + React + TS). Homepage sections: Hero (embeds `SystemMap`), Technical Radar, Selected Work, Trajectory, Footer.
 - **portfolio-worker**: see Key Decisions. `NOTION_TOKEN` and `GITHUB_TOKEN` are Wrangler secrets.
 - **System Map** — the infrastructure map. One component, `src/system-map/SystemMap.tsx`, embedded in the homepage Hero with two views behind a `role="tablist"`:
-  - **Graph** — `SystemMapGraph.tsx`: React Flow constellation topology with search and filtering. Lazy-loaded.
+  - **Graph** — `SystemMapGraph.tsx`: a 3D circuit board drawn on a light ground (canvas plus real buttons, no graph library) with request walkthroughs and a "pull the plug" failure simulation driven by each connection's `onFailure`. Geometry and dependency logic live in `graph-model.ts`. Lazy-loaded.
   - **Flow** — `SystemMapFlow.tsx`: canvas-based animated request paths with particle simulation, sharing layout math from `system-map/flow-layout.ts`. Lazy-loaded.
   - **Data** — `src/data/infrastructure.ts` is the source of truth for zones, services, connections and static health.
   - **Health**: a static snapshot in `infrastructure.ts`. The views poll `/api/health`, which is only a liveness ping today, so per-service status changes only if the Worker starts returning entries keyed by service id (see `system-map/health.ts`).

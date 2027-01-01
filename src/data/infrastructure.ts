@@ -55,34 +55,35 @@ export const SERVICES: Service[] = [
 ];
 
 // --- Connections (edges) ---
+// `from` relies on `to`; `onFailure` drives the Graph view's "pull the plug".
 export const CONNECTIONS: Connection[] = [
   // Apps → Database
-  { from: 'chitragupta', to: 'pg16', label: 'API', type: 'sync' },
-  { from: 'sampada-web', to: 'pg16', label: 'API', type: 'sync' },
-  { from: 'sadhan', to: 'pg16', label: 'API', type: 'sync' },
-  { from: 'vishwakarma', to: 'pg16', label: 'API', type: 'sync' },
-  { from: 'tailscale', to: 'pg16', label: 'Tailnet', type: 'sync' },
+  { from: 'chitragupta', to: 'pg16', label: 'API', type: 'sync', onFailure: 'down' },
+  { from: 'sampada-web', to: 'pg16', label: 'API', type: 'sync', onFailure: 'down' },
+  { from: 'sadhan', to: 'pg16', label: 'API', type: 'sync', onFailure: 'down' },
+  { from: 'vishwakarma', to: 'pg16', label: 'API', type: 'sync', onFailure: 'down' },
+  { from: 'tailscale', to: 'pg16', label: 'Tailnet', type: 'sync', onFailure: 'none' },
 
   // DNS chain
-  { from: 'pihole', to: 'unbound', label: 'Upstream', type: 'dns' },
+  { from: 'pihole', to: 'unbound', label: 'Upstream', type: 'dns', onFailure: 'down' },
 
   // Internal services
-  { from: 'mcp-hub', to: 'pg16', label: 'MCP → DB', type: 'sync' },
-  { from: 'sadhan-server', to: 'pg16', label: 'DB', type: 'sync' },
+  { from: 'mcp-hub', to: 'pg16', label: 'MCP → DB', type: 'sync', onFailure: 'down' },
+  { from: 'sadhan-server', to: 'pg16', label: 'DB', type: 'sync', onFailure: 'down' },
 
   // Home → Network
-  { from: 'workstation', to: 'tailscale', label: 'Tailnet', type: 'sync' },
-  { from: 'pixel-10a', to: 'tailscale', label: 'Tailnet', type: 'sync' },
-  { from: 'pixel-10a', to: 'pihole', label: 'DNS via Tailscale', type: 'dns' },
+  { from: 'workstation', to: 'tailscale', label: 'Tailnet', type: 'sync', onFailure: 'degraded' },
+  { from: 'pixel-10a', to: 'tailscale', label: 'Tailnet', type: 'sync', onFailure: 'degraded' },
+  { from: 'pixel-10a', to: 'pihole', label: 'DNS via Tailscale', type: 'dns', onFailure: 'degraded' },
 
   // Certificates
-  { from: 'pihole', to: 'step-ca', label: 'HTTPS cert', type: 'sync' },
+  { from: 'pihole', to: 'step-ca', label: 'HTTPS cert', type: 'sync', onFailure: 'degraded' },
 
   // AI/Tools
-  { from: 'prayog', to: 'coturn', label: 'TURN relay', type: 'stream' },
-  { from: 'mcp-hub', to: 'notion', label: 'API', type: 'async' },
-  { from: 'mcp-hub', to: 'jira', label: 'API', type: 'async' },
-  { from: 'mcp-hub', to: 'github', label: 'API', type: 'async' },
+  { from: 'prayog', to: 'coturn', label: 'TURN relay', type: 'stream', onFailure: 'degraded' },
+  { from: 'mcp-hub', to: 'notion', label: 'API', type: 'async', onFailure: 'degraded' },
+  { from: 'mcp-hub', to: 'jira', label: 'API', type: 'async', onFailure: 'degraded' },
+  { from: 'mcp-hub', to: 'github', label: 'API', type: 'async', onFailure: 'degraded' },
 ];
 
 // --- Request paths for Flow View ---
@@ -91,42 +92,42 @@ export const REQUEST_PATHS: RequestPath[] = [
     id: 'web-request',
     label: 'Web Request Flow',
     steps: ['chitragupta', 'pg16'],
-    color: '#f97316',
+    color: '#C2410C',
     particleSpeed: 1.0,
   },
   {
     id: 'ai-query',
     label: 'AI Career Query',
     steps: ['sadhan', 'mcp-hub', 'pg16'],
-    color: '#6366f1',
+    color: '#C2410C',
     particleSpeed: 1.2,
   },
   {
     id: 'finance-sync',
     label: 'Finance Data Sync',
     steps: ['sampada-web', 'pg16'],
-    color: '#a855f7',
+    color: '#C2410C',
     particleSpeed: 0.8,
   },
   {
     id: 'dns-resolution',
     label: 'DNS Resolution',
     steps: ['pixel-10a', 'pihole', 'unbound'],
-    color: '#3498db',
+    color: '#C2410C',
     particleSpeed: 1.5,
   },
   {
     id: 'mcp-orchestration',
     label: 'MCP Orchestration',
     steps: ['mcp-hub', 'jira', 'notion', 'github'],
-    color: '#f59e0b',
+    color: '#C2410C',
     particleSpeed: 0.9,
   },
   {
     id: 'tailnet-access',
     label: 'Tailnet Access',
     steps: ['workstation', 'tailscale', 'pg16'],
-    color: '#059669',
+    color: '#C2410C',
     particleSpeed: 1.1,
   },
 ];
