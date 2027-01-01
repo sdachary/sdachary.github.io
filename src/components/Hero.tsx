@@ -137,8 +137,8 @@ export default function Hero({ className = '' }: Props) {
               >
                 <div className="preview-header">
                   <div className="preview-service-info">
-                    <div className="preview-service-icon" style={{ background: `${selectedService.color}20` }}>
-                      <Icon name={TYPE_ICONS[selectedService.type] as any} size={20} color={selectedService.color} weight="regular" />
+                    <div className="preview-service-icon" style={{ background: 'var(--color-bg-hover)' }}>
+                      <Icon name={TYPE_ICONS[selectedService.type] as any} size={20} color="var(--color-fg)" weight="regular" />
                     </div>
                     <div>
                       <h4>{selectedService.name}</h4>

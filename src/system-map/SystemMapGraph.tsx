@@ -29,6 +29,8 @@ const FAIL = '#B91C1C';
 const ACCENT = '#C2410C';
 /** Half the footprint of a service block, and the thickness of a platform. */
 const HALF = 0.16;
+/** How far a block rises when pointed at. */
+const LIFT = 0.08;
 const SLAB = 0.08;
 /** The more a service is connected, the taller it stands. */
 const heightOf = (id: string) => Math.min(0.13 + DEGREE.get(id)! * 0.05, 0.5);
@@ -43,6 +45,12 @@ const SKINS: Record<'plain' | 'hub' | 'picked' | 'down' | 'degraded' | 'platform
   degraded: { top: '#FEF3C7', light: '#FDE68A', dark: '#EBCB62', edge: '#B45309' },
   platform: { top: '#FFFFFF', light: '#E7E5E0', dark: '#D6D3CD', edge: '#BDB8AF' },
 };
+
+/** A colour part-way between two #RRGGBB colours. */
+function mix(a: string, b: string, t: number) {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map(i => Math.round(channel(a, i) + (channel(b, i) - channel(a, i)) * t).toString(16).padStart(2, '0')).join('')}`;
+}
 
 /** Positions and platforms, for a wide screen or a tall one. */
 function buildScene(tall: boolean) {
@@ -97,6 +105,9 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
   Object.assign(view.current, { selected, hovered, pulled, impact, tour, path, zoneId, query, spinning, health });
   // Each block eases toward its height, so the board can rise, sink and lift.
   const heights = useRef(new Map<string, number>());
+  const fades = useRef(new Map<string, number>());
+  // Drag speed that carries on after release.
+  const fling = useRef(0);
   const pulledAt = useRef(0);
   useEffect(() => { pulledAt.current = performance.now(); }, [pulled]);
 
@@ -182,7 +193,8 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
     let frame = 0;
     let visible = true;
     let last = performance.now();
-    const born = last;
+    // Set when the map is first on screen, so visitors see the board power on.
+    let born = Number.POSITIVE_INFINITY;
 
     const resize = () => {
       const rect = stage.getBoundingClientRect();
@@ -203,13 +215,22 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
       const dt = Math.min(now - last, 64) / 1000;
       last = now;
       const c = cam.current;
-      const intro = reduced ? 1 : 1 - Math.pow(1 - clamp((now - born) / 1100, 0, 1), 3);
+      if (born === Number.POSITIVE_INFINITY) {
+        const rect = stage.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.92) born = now;
+      }
+      const intro = reduced ? 1 : born > now ? 0 : 1 - Math.pow(1 - clamp((now - born) / 1100, 0, 1), 3);
       const ease = reduced ? 1 : 1 - Math.pow(0.002, dt);
 
       // Idle, the model sways a few degrees either way, so its depth reads.
       if (v.spinning && !drag.current && !mouseOver.current && !v.hovered && !v.selected && !v.tour && !v.zoneId) {
         phase += dt;
         c.yaw += Math.cos(phase * 0.45) * 0.04 * dt;
+      }
+
+      if (!drag.current && !reduced && Math.abs(fling.current) > 0.0004) {
+        c.yaw += fling.current;
+        fling.current *= Math.pow(0.02, dt);
       }
 
       // Where the camera wants to look.
@@ -248,7 +269,7 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
 
       ctx.clearRect(0, 0, width, height);
 
-      const focus = v.hovered || v.selected;
+      const focus = v.selected;
       const near = new Set<string>(focus ? [focus] : []);
       for (const k of connections) {
         if (k.from === focus) near.add(k.to);
@@ -269,7 +290,15 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
       // Depth along the view: larger is farther, so it is painted first.
       const depth = (p: Vec) => p.x * sinY + p.z * cosY;
 
-      const poly = (points: Array<{ x: number; y: number }>, fill?: string, stroke?: string) => {
+      // Side faces turn smoothly from lit to shaded, and darken toward the floor.
+      const shade = (face: Projected[], skin: Skin, side: number) => {
+        const gradient = ctx.createLinearGradient(0, Math.min(face[2].y, face[3].y), 0, Math.max(face[0].y, face[1].y));
+        const colour = mix(skin.light, skin.dark, Math.min(Math.abs(side), 1));
+        gradient.addColorStop(0, colour);
+        gradient.addColorStop(1, mix(colour, skin.dark, 0.65));
+        return gradient;
+      };
+      const poly = (points: Array<{ x: number; y: number }>, fill?: string | CanvasGradient, stroke?: string) => {
         ctx.beginPath();
         points.forEach((p, n) => (n ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
         ctx.closePath();
@@ -297,7 +326,7 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
         normals.forEach(([nx, nz], n) => {
           if (nx * sinY + nz * cosY >= 0) return; // faces away
           const m = (n + 1) % 4;
-          poly([low[n], low[m], high[m], high[n]], nx * cosY - nz * sinY > 0.5 || nx * cosY - nz * sinY < -0.5 ? skin.dark : skin.light, skin.edge);
+          poly([low[n], low[m], high[m], high[n]], shade([low[n], low[m], high[m], high[n]], skin, nx * cosY - nz * sinY), skin.edge);
         });
         poly(high, skin.top, skin.edge);
         ctx.setLineDash([]);
@@ -328,7 +357,8 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
       connections.forEach((k, i) => {
         const points = route(layout.services.get(k.from)!, layout.services.get(k.to)!, i);
         const broken = v.impact && (k.to === v.pulled || v.impact.down.has(k.to)) && k.onFailure !== 'none';
-        const active = !v.impact && !v.path && focus && (k.from === focus || k.to === focus);
+        const pointed = v.hovered || focus;
+        const active = !v.impact && !v.path && pointed && (k.from === pointed || k.to === pointed);
         const color = broken ? (k.onFailure === 'down' ? FAIL : '#B45309') : active ? ACCENT : '#8A847C';
         const alpha = broken || active ? 1 : filtered ? 0.16 : 0.6;
         strokePath(points, color, alpha, broken || active ? 2 : 1, broken && k.onFailure === 'degraded' ? [5, 4] : []);
@@ -352,6 +382,7 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
       // Blocks rise from the board in turn, sink when they fail, lift when picked.
       const spot = new Map<string, Projected>();
       const base = new Map<string, Projected>();
+      const hit = new Map<string, { x: number; y: number; w: number; h: number }>();
       const failed = v.impact ? [v.pulled!, ...v.impact.down] : [];
       const blocks = SERVICES.map(({ service }, n) => ({ id: service.id, n, p: layout.services.get(service.id)! }))
         .sort((a, b) => depth(b.p) - depth(a.p));
@@ -359,15 +390,23 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
         const down = failed.includes(id) && now - pulledAt.current > failed.indexOf(id) * 140;
         const degraded = Boolean(v.impact?.degraded.has(id));
         const picked = id === v.selected || (v.path && v.tour && id === v.path.steps[v.tour.hop + 1] && t > 0.9);
-        const rise = reduced ? 1 : clamp((now - born - 150 - n * 40) / 600, 0, 1);
-        const target = (down ? 0.05 : heightOf(id)) + (id === v.hovered || picked ? 0.08 : 0);
+        const rise = reduced ? 1 : born > now ? 0 : clamp((now - born - 150 - n * 40) / 600, 0, 1);
+        const target = (down ? 0.05 : heightOf(id)) + (id === v.hovered || picked ? LIFT : 0);
         const from = heights.current.get(id) ?? (reduced ? target : 0);
         const h = from + (target * (1 - Math.pow(1 - rise, 3)) - from) * (reduced ? 1 : 1 - Math.pow(0.0006, dt));
         heights.current.set(id, h);
 
         const skin = down ? SKINS.down : degraded ? SKINS.degraded : picked ? SKINS.picked
           : v.pulled === id ? SKINS.down : DEGREE.get(id)! >= 5 ? SKINS.hub : SKINS.plain;
-        ctx.globalAlpha = (isLit(id) ? 1 : 0.22) * intro;
+        const was = fades.current.get(id) ?? 1;
+        const alpha = was + ((isLit(id) ? 1 : 0.22) - was) * (reduced ? 1 : 1 - Math.pow(0.0004, dt));
+        fades.current.set(id, alpha);
+        ctx.globalAlpha = alpha * intro;
+        // A soft contact shadow, cast down and to the right.
+        for (const [spread, ink] of [[0.09, 0.035], [0.055, 0.05], [0.025, 0.07]]) {
+          poly([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) =>
+            at({ x: p.x + i * (HALF + spread) + 0.045, y: 0, z: p.z + j * (HALF + spread) - 0.045 })), `rgba(28, 25, 23, ${ink})`);
+        }
         box(p.x, p.z, HALF, HALF, 0, -h, skin, degraded ? [4, 3] : []);
         // Rack slots across the front face.
         const front = p.z + (cosY > 0 ? -HALF : HALF);
@@ -382,11 +421,23 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
           strokePath(ring, FAIL, 0.6, 1, [3, 3]);
           for (const corner of ring.slice(0, 4)) strokePath([corner, { ...corner, y: -h }], FAIL, 0.35, 1, [3, 3]);
         }
-        ctx.globalAlpha = (isLit(id) ? 1 : 0.22) * intro;
+        ctx.globalAlpha = alpha * intro;
         if (v.health[id]?.online === false && !v.impact) {
           box(p.x + HALF - 0.03, p.z + HALF - 0.03, 0.025, 0.025, -h, -h - 0.045, SKINS.down);
         }
+        // An inset plate on the lid, where the icon sits.
+        poly([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => at({ x: p.x + i * HALF * 0.68, y: -h, z: p.z + j * HALF * 0.68 })),
+          undefined, skin === SKINS.plain ? 'rgba(28, 25, 23, 0.18)' : 'rgba(255, 255, 255, 0.35)');
         spot.set(id, at({ x: p.x, y: -h, z: p.z }));
+        // The hit area covers the block from its base to its highest possible
+        // lid, so it stays put while the block lifts or sinks.
+        const reach: Projected[] = [];
+        for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          for (const y of [0, -heightOf(id) - LIFT]) reach.push(at({ x: p.x + i * HALF, y, z: p.z + j * HALF }));
+        }
+        const xs = reach.map(q => q.x);
+        const ys = reach.map(q => q.y);
+        hit.set(id, { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
         base.set(id, at({ x: p.x, y: 0, z: p.z + (cosY > 0 ? -HALF : HALF) }));
       }
 
@@ -423,7 +474,7 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
 
       // One scan across the board as it powers on.
       const scan = (now - born - 900) / 1400;
-      if (!reduced && scan > 0 && scan < 1) {
+      if (!reduced && born <= now && scan > 0 && scan < 1) {
         const x = -3.2 + scan * 6.4;
         const fade = Math.sin(scan * Math.PI);
         strokePath([{ x, y: -0.02, z: -2.2 }, { x, y: -0.02, z: 2.2 }], ACCENT, fade, 1.5);
@@ -446,7 +497,7 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
 
       const order = SERVICES.map(({ service }) => service.id).sort((a, b) => {
         const rank = (id: string) =>
-          (id === v.selected || id === v.hovered || id === v.pulled ? 100 : 0) + (isLit(id) ? 10 : 0) + spot.get(id)!.scale + (DEGREE.get(id)! / 20);
+          (id === v.selected || id === v.pulled ? 100 : 0) + (isLit(id) ? 10 : 0) + spot.get(id)!.scale + (DEGREE.get(id)! / 20);
         return rank(b) - rank(a);
       });
 
@@ -463,21 +514,36 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
         el.style.visibility = shown ? 'visible' : 'hidden';
       }
 
+      // The lid's two edges on screen, as unit vectors, so icons lie flat on it.
+      const o = at(ORIGIN);
+      const alongX = at({ x: 0.1, y: 0, z: 0 });
+      const alongZ = at({ x: 0, y: 0, z: -0.1 });
+      const span = 0.1 * unit * c.zoom;
+      const flat = [alongX.x - o.x, alongX.y - o.y, alongZ.x - o.x, alongZ.y - o.y].map(n => (n / span).toFixed(3)).join(', ');
+
       for (const id of order) {
         const el = nodeEls.current.get(id);
         if (!el) continue;
         const p = spot.get(id)!;
+        const area = hit.get(id)!;
         const lit = isLit(id);
-        const size = clamp(p.scale * Math.sqrt(c.zoom) * (small ? 0.72 : 1), 0.55, 1.6);
-        el.style.transform = `translate(${p.x - 22}px, ${p.y - 22}px)`;
+        const size = clamp(p.scale * Math.sqrt(c.zoom) * (small ? 0.95 : 1.65), 0.7, 2.6);
+        const w = Math.max(area.w * 0.86, 28);
+        const h = Math.max(area.h, 28);
+        const left = area.x + (area.w - w) / 2;
+        el.style.transform = `translate(${left}px, ${area.y}px)`;
+        el.style.width = `${w}px`;
+        el.style.height = `${h}px`;
         el.style.zIndex = String(200 - Math.round(depth(layout.services.get(id)!) * 30));
-        const drop = base.get(id)!.y - p.y;
-        el.style.setProperty('--drop', `${Math.max(drop, 8)}px`);
-        el.style.setProperty('--size', String(size));
-        el.style.opacity = String((lit ? 1 : 0.25) * intro);
+        el.style.opacity = String(fades.current.get(id)! * intro);
+        const icon = el.firstElementChild as HTMLElement;
+        icon.style.transform = `translate(${p.x - left}px, ${p.y - area.y}px) translate(-50%, -50%) matrix(${flat}, 0, 0) scale(${size})`;
+        // The name stays at the foot of the block, whatever the lid is doing.
+        const foot = base.get(id)!.y + 3;
         const label = el.lastElementChild as HTMLElement;
-        const important = id === v.selected || id === v.hovered || id === v.pulled || (!filtered && DEGREE.get(id)! >= 5);
-        const named = claim(p.x, p.y + Math.max(drop, 8) + 3, nameOf(id).length * 6.6 + 8, 17) && (lit || !filtered);
+        label.style.transform = `translate(${p.x - left}px, ${foot - area.y}px) translateX(-50%)`;
+        const important = id === v.selected || id === v.hovered || id === v.pulled || (!filtered && DEGREE.get(id)! >= 6);
+        const named = claim(p.x, foot, nameOf(id).length * 6.6 + 8, 17) && (lit || !filtered);
         label.style.opacity = named || important ? '1' : '0';
       }
 
@@ -530,6 +596,7 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
       e.currentTarget.setPointerCapture(e.pointerId);
     }
     rotate(dx * 0.006, dy * 0.004);
+    fling.current = dx * 0.0025;
     d.x = e.clientX;
     d.y = e.clientY;
   };
@@ -553,7 +620,7 @@ export default function SystemMapGraph({ className = '', health = INFRASTRUCTURE
       <div
         ref={stageRef}
         className="cg-stage"
-        onPointerDown={e => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; }}
+        onPointerDown={e => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; fling.current = 0; }}
         onPointerMove={onPointerMove}
         onPointerUp={() => { drag.current = null; }}
         onPointerCancel={() => { drag.current = null; }}

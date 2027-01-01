@@ -1,10 +1,9 @@
 /** ============================================================================
- *  SYSTEM MAP — Main Component
- *  Two-view system: Flow (default), Graph
- *  Lazy-loads the Graph view only
+ *  SYSTEM MAP: the 3D infrastructure model and its service detail drawer.
+ *  The model is lazy-loaded.
  *  ============================================================================ */
 
-import { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
+import { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -14,77 +13,22 @@ import {
 import { Icon } from '../components/IconMap';
 import type { Service, HealthStatus } from '../types';
 import { INFRASTRUCTURE_DATA } from '../data/infrastructure';
-import SystemMapFlow from './SystemMapFlow';
-import { computeFlowLayout } from './flow-layout';
 import { apiUrl } from '../config/api';
 import { normalizeHealth } from './health';
 import { SERVICE_TYPE_ICONS } from './service-icons';
 import './SystemMap.css';
 
-// --- Lazy load the heavier view ---
-const SystemMapGraph = lazy(() => import('./SystemMapGraph').then(m => ({ default: m.default })));
-
-type ViewMode = 'flow' | 'graph';
+const SystemMapGraph = lazy(() => import('./SystemMapGraph'));
 
 interface Props {
   className?: string;
-  initialView?: ViewMode;
   onServiceSelect?: (service: Service, health: HealthStatus | undefined) => void;
 }
 
-export default function SystemMap({
-  className = '',
-  initialView = 'flow',
-  onServiceSelect,
-}: Props) {
-  const [view, setView] = useState<ViewMode>(initialView);
+export default function SystemMap({ className = '', onServiceSelect }: Props) {
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [health, setHealth] = useState<Record<string, HealthStatus>>(INFRASTRUCTURE_DATA.health);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [stageWidth, setStageWidth] = useState(0);
-
-  // One stage for both views: the card keeps the same height when the reader
-  // switches Flow <-> Graph, so the page under it never shifts.
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const measure = () => {
-      const w = el.getBoundingClientRect().width;
-      setStageWidth(prev => (Math.abs(prev - w) < 1 ? prev : w));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // Height the Flow diagram needs at this width. The stage never shrinks
-  // below it, so the Graph view cannot squeeze the card either.
-  // Add space for controls (~62px) and legend (~58px) which sit below the canvas,
-  // plus extra margin so the bottom tier's pills aren't flush with the edge.
-  const flowLayout = useMemo(
-    () =>
-      stageWidth
-        ? computeFlowLayout(INFRASTRUCTURE_DATA.zones, { width: stageWidth, height: 0 })
-        : null,
-    [stageWidth]
-  );
-  const stageHeight = flowLayout ? flowLayout.contentHeight + 180 : 0;
-  const canvasHeight = flowLayout ? flowLayout.contentHeight : 0;
-  // On a phone the Flow diagram is very tall; the constellation wants about one screen.
-  const narrowGraph = view === 'graph' && stageWidth > 0 && stageWidth < 720;
-  useEffect(() => {
-    if (narrowGraph) stageRef.current?.scrollIntoView({ block: 'center' });
-  }, [narrowGraph]);
-  // Cache the box dimensions for Flow view to use on remount
-  const cachedBox = useMemo(
-    () =>
-      stageWidth && flowLayout
-        ? { width: stageWidth, height: flowLayout.contentHeight }
-        : { width: 0, height: 0 },
-    [stageWidth, flowLayout]
-  );
 
   // Health polling
   useEffect(() => {
@@ -150,65 +94,16 @@ export default function SystemMap({
     onServiceSelect?.(service, svcHealth);
   };
 
-  const currentView = view === 'graph' ? (
-    <Suspense fallback={<div className="system-map__loading">Loading topology…</div>}>
-      <SystemMapGraph
-        onServiceClick={handleServiceClick}
-        health={health}
-      />
-    </Suspense>
-  ) : (
-    <SystemMapFlow
-      onServiceClick={handleServiceClick}
-      canvasHeight={canvasHeight}
-      initialBox={cachedBox}
-    />
-  );
-
-  // View tabs
-  const VIEWS: Array<{ id: ViewMode; label: string; icon: string }> = [
-    { id: 'flow', label: 'Flow', icon: 'zap' },
-    { id: 'graph', label: 'Graph', icon: 'gitbranch' },
-  ];
-
   // Selected service detail
   const selectedService = selectedServiceId ? INFRASTRUCTURE_DATA.zones.flatMap(z => z.services).find(s => s.id === selectedServiceId) : null;
   const selectedHealth = selectedServiceId ? health[selectedServiceId] : null;
 
   return (
     <div className={`system-map-wrapper ${className}`}>
-      {/* Main map */}
-      <div
-        ref={stageRef}
-        id={`view-panel-${view}`}
-        role="tabpanel"
-        aria-labelledby={`view-tab-${view}`}
-        className="system-map-container"
-        style={stageHeight ? { height: narrowGraph ? 'min(640px, 82svh)' : `${stageHeight}px` } : undefined}
-      >
-        <AnimatePresence mode="wait">
-          {currentView}
-        </AnimatePresence>
-      </div>
-
-      {/* View tabs — in the footer strip, clear of the canvas */}
-      <div className="system-map-footer">
-        <div className="view-tabs" role="tablist" aria-label="Map view">
-          {VIEWS.map(({ id, label, icon }) => (
-            <button
-              key={id}
-              className={`view-tab ${view === id ? 'active' : ''}`}
-              onClick={e => { e.preventDefault(); setView(id); setSelectedServiceId(null); setDrawerOpen(false); }}
-              role="tab"
-              aria-selected={view === id}
-              aria-controls={view === id ? `view-panel-${id}` : undefined}
-              id={`view-tab-${id}`}
-            >
-              <Icon name={icon as any} size={12} weight="regular" style={{ marginRight: 6 }} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="system-map-container">
+        <Suspense fallback={<div className="system-map__loading">Loading topology…</div>}>
+          <SystemMapGraph onServiceClick={handleServiceClick} health={health} />
+        </Suspense>
       </div>
 
       {/* Detail drawer */}

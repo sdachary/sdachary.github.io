@@ -410,38 +410,6 @@ body {
 .delay-4 { transition-delay: 400ms; }
 .delay-5 { transition-delay: 500ms; }
 
-/* View tabs */
-.view-tabs {
-  display: inline-flex;
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  padding: 2px;
-  gap: 2px;
-}
-.view-tab {
-  padding: var(--space-2) var(--space-4);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  letter-spacing: var(--tracking-wider);
-  text-transform: uppercase;
-  color: var(--color-fg-muted);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  transition: color var(--duration-normal) var(--ease-spring),
-              background-color var(--duration-normal) var(--ease-spring),
-              box-shadow var(--duration-normal) var(--ease-spring);
-}
-.view-tab:not(.active):hover { color: var(--color-fg); }
-.view-tab.active {
-  background: var(--color-fg);
-  color: var(--color-bg-elevated);
-  box-shadow: var(--shadow-sm);
-}
-
 /* Floating navbar (Fluid Island) */
 .navbar {
   position: fixed;
@@ -539,7 +507,6 @@ body {
   .reveal-up,
   .reveal-fade,
   .btn,
-  .view-tab,
   .card-core,
   .system-map__drawer-panel {
     transition-duration: 0.01ms !important;
@@ -658,7 +625,10 @@ body {
 .system-map-wrapper { position: relative; }
 .system-map-container {
   position: relative;
-  min-height: clamp(520px, 58vh, 640px);
+  height: clamp(540px, 80svh, 780px);
+}
+@media (max-width: 720px) {
+  .system-map-container { height: clamp(520px, 82svh, 640px); }
 }
 
 .hero-service-preview {
